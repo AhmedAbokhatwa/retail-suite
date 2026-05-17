@@ -48,8 +48,9 @@
         },
         {
             "fieldname": "reference_doctype",
-            "fieldtype": "Data",
-            "label": "Reference DocType"
+            "fieldtype": "Link",
+            "label": "Reference DocType",
+            "options": "DocType"
         },
         {
             "fieldname": "reference_name",
