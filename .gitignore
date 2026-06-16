@@ -31,6 +31,7 @@ business.md
 readme2.md
 shouldimplemet.md
 Project_Completion_Report.md
+pos_profile_configration.md
 mkcert-v1.4.4-linux-amd64
 # logs
 *.log
@@ -41,3 +42,4 @@ mkcert-v1.4.4-linux-amd64
 # npm lock (using yarn instead)
 package-lock.json
 
+docs/
