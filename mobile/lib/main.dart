@@ -5,10 +5,16 @@ import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/config/app_config.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await AppConfig.load();
+  } catch (_) {
+    // Most likely: `.env` doesn't exist yet (git-ignored on purpose).
+  }
+
   if (AppConfig.baseUrl.isEmpty) {
-    // Runs in every build mode (not just debug asserts) so a missing
-    // --dart-define never silently falls back to a fake/placeholder URL.
     runApp(const _MissingConfigApp());
     return;
   }
@@ -27,9 +33,10 @@ class _MissingConfigApp extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'RETAIL_SUITE_BASE_URL is not set.\n\n'
-              'Run with:\n'
-              '--dart-define=RETAIL_SUITE_BASE_URL=http://your-bench-site:8000',
+              'mobile/.env is missing or RETAIL_SUITE_BASE_URL is not set.\n\n'
+              'Copy mobile/.env.example to mobile/.env and set the URL '
+              'that matches how you\'re running the app '
+              '(Android emulator, physical device, etc).',
               textAlign: TextAlign.center,
             ),
           ),

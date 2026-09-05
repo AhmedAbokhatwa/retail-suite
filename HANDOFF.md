@@ -4,6 +4,37 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 3 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** Ahmed wanted config to come from a file (like the bench's
+`common_site_config.json`) instead of typing `--dart-define` every run.
+
+**Clarified:** the Flutter app can't literally read
+`sites/common_site_config.json` — it runs on a phone/emulator/browser,
+a different machine (or network namespace) from the bench process, so
+there's no filesystem access to it. `.env` is the practical
+equivalent: a small client-side file with just the setting the app
+needs (the base URL).
+
+**Changed:**
+- Added `flutter_dotenv`; `AppConfig.baseUrl` now reads from `.env`
+  at startup instead of `--dart-define` or a hardcoded constant.
+- Added `mobile/.env.example` with the three likely URLs pre-written
+  (Android emulator `10.0.2.2`, physical device LAN IP, iOS simulator
+  `127.0.0.1`), derived from the real `webserver_port: 8001` Ahmed
+  shared. `.env` itself is git-ignored (per-machine).
+- `main.dart` now loads `.env` before deciding whether config is
+  present; still fails with a clear on-screen message if missing.
+- `mobile/README.md` recreated (was lost before being committed in
+  Session 2 — my mistake, re-added here) with corrected setup steps
+  and a note that the bench's current `allow_cors` only covers the
+  Vite port (5173), not a Flutter Web dev port.
+
+**Still not done:** same as before (POS/cart, scanning, shifts;
+package fetch/build not verified — no pub.dev access here).
+
+---
+
 ## Session 2 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 **Trigger:** Ahmed ran the app, no emulator attached so `flutter run` fell
