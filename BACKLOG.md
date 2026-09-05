@@ -35,7 +35,7 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | M-140 | Technical | Offline support | Future | Needs local cache/sync strategy decision |
 | M-150 | Technical | CI (build/lint) for Flutter app | Future | Decide GitHub Actions workflow once app compiles |
 | M-160 | Technical | Generate `android/`, `ios/`, `linux/` platform folders via `flutter create .` and commit them | In Progress | See HANDOFF.md — needed before the app runs on any real target |
-| M-170 | Technical | Bench-config auto-detection for local dev (reads `sites/common_site_config.json` when running as Linux Desktop on the same machine as the bench) | In Progress | `.env` remains the fallback for Android/iOS/Web |
+| M-170 | Technical | Bench-config auto-detection for local dev (reads `sites/common_site_config.json` when running as Linux Desktop on the same machine as the bench) | Completed | `--dart-define=RETAIL_SUITE_BASE_URL=...` is the fallback for Android/iOS/Web (no `.env` — see HANDOFF.md Session 6) |
 
 **Type**: Feature / Enhancement / Bug / Requirement / Technical / Idea / Change Request / Documentation
 **Status**: Planned / In Progress / Completed / Blocked / On Hold / Future / Rejected

@@ -4,6 +4,43 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 6 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** Ahmed ran `flutter run -d web-server ... --dart-define=RETAIL_SUITE_BASE_URL=...`
+and got a build failure: `unable to find directory entry ... assets/`
+and `No file or variants found for asset: .env`.
+
+**Root cause — a real regression I introduced in Session 3, my mistake:**
+- Switching to `flutter_dotenv` silently dropped `--dart-define` support
+  entirely, so the flag Ahmed was passing was being ignored even when
+  the build succeeded.
+- Worse: `flutter_dotenv` requires `.env` to be declared under
+  `pubspec.yaml`'s `assets:` and to physically exist on disk at BUILD
+  time, on every platform — including Desktop, where the value isn't
+  even needed (bench auto-detect covers it). A missing `.env` (or the
+  never-committed empty `assets/` directory, since git doesn't track
+  empty dirs) breaks the build outright, before any Dart code runs —
+  not something a try/catch in `main.dart` could ever have caught.
+
+**Fixed — removed `.env`/`flutter_dotenv` entirely:**
+- `AppConfig` resolution is now: (1) `--dart-define=RETAIL_SUITE_BASE_URL=...`
+  (works everywhere, standard Flutter mechanism, no file needed) then
+  (2) bench auto-detect (Desktop only, unchanged from Session 4).
+- Removed `flutter_dotenv` from `pubspec.yaml`, removed the `assets:`
+  block entirely (nothing else uses it), deleted `.env.example`.
+- `mobile/.gitignore` no longer needs an `.env` rule; kept the
+  `!README.md` override from Session 4's root-`.gitignore` fix.
+- `mobile/README.md` rewritten: dart-define instructions per platform
+  instead of `.env` setup steps.
+
+**Still not done:** POS Cart (M-015) not built yet — this session was
+entirely a build-blocking regression fix. Platform folders (M-160)
+already generated on Ahmed's machine via `flutter create .`, being
+merged into the branch separately (see the `.gitignore` conflict
+resolution a few messages back).
+
+---
+
 ## Session 5 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

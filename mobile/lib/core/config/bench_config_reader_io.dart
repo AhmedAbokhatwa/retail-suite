@@ -11,7 +11,8 @@ import 'dart:io';
 ///
 /// On Android/iOS this naturally returns null: the app runs in a sandboxed
 /// filesystem on a different device, `Directory.current` never finds a
-/// `sites/common_site_config.json` there, so it falls through to `.env`
+/// `sites/common_site_config.json` there, so it falls through to
+/// `--dart-define` instead, which the caller must have already supplied.
 /// without needing a separate platform check.
 Future<String?> readBenchWebserverUrl() async {
   try {
@@ -28,7 +29,7 @@ Future<String?> readBenchWebserverUrl() async {
       dir = parent;
     }
   } catch (_) {
-    // Any IO/parse error -> fall back to .env, don't crash startup over this.
+    // Any IO/parse error -> fall back to --dart-define, don't crash startup.
   }
   return null;
 }

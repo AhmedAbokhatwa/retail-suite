@@ -7,12 +7,7 @@ import 'core/config/app_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  try {
-    await AppConfig.load();
-  } catch (_) {
-    // Most likely: `.env` doesn't exist yet (git-ignored on purpose).
-  }
+  await AppConfig.load();
 
   if (AppConfig.baseUrl.isEmpty) {
     runApp(const _MissingConfigApp());
@@ -33,10 +28,12 @@ class _MissingConfigApp extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'mobile/.env is missing or RETAIL_SUITE_BASE_URL is not set.\n\n'
-              'Copy mobile/.env.example to mobile/.env and set the URL '
-              'that matches how you\'re running the app '
-              '(Android emulator, physical device, etc).',
+              'RETAIL_SUITE_BASE_URL is not set.\n\n'
+              'Pass it at run time, e.g.:\n'
+              'flutter run --dart-define=RETAIL_SUITE_BASE_URL=http://10.0.2.2:8001\n\n'
+              '(On Linux/macOS/Windows Desktop this is only needed if you '
+              'are NOT running from inside the bench\'s apps/ folder, '
+              'since that case is auto-detected.)',
               textAlign: TextAlign.center,
             ),
           ),

@@ -1,37 +1,31 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 import 'bench_config_reader_stub.dart'
     if (dart.library.io) 'bench_config_reader_io.dart';
 
 /// Central place for environment/config values.
 ///
 /// Resolution order for the base URL:
-/// 1. The bench's own `sites/common_site_config.json` — only findable
+/// 1. `--dart-define=RETAIL_SUITE_BASE_URL=...` — an explicit override,
+///    baked in at build/run time. This is the ONLY option on Web and
+///    the standard option on Android/iOS (no on-device access to any
+///    bench file, so this has to be supplied at build time).
+/// 2. The bench's own `sites/common_site_config.json` — only findable
 ///    when this app runs as a Linux/macOS/Windows Desktop process on
 ///    the SAME machine as the bench (this project lives inside the
 ///    bench's `apps/` folder, so the relative path is real). Nothing
-///    to configure for that case.
-/// 2. `.env` (`RETAIL_SUITE_BASE_URL`, see `.env.example`) — required
-///    for Android, iOS, and Web, since those run on a different
-///    device/sandbox and can never read the bench's files directly.
+///    to configure for that case if `--dart-define` wasn't passed.
 class AppConfig {
   AppConfig._();
 
-  static String _baseUrl = '';
+  static String _baseUrl = const String.fromEnvironment('RETAIL_SUITE_BASE_URL');
   static String get baseUrl => _baseUrl;
 
   static Future<void> load() async {
+    if (_baseUrl.isNotEmpty) return; // --dart-define already supplied it
+
     final fromBench = await readBenchWebserverUrl();
     if (fromBench != null) {
       _baseUrl = fromBench;
-      return;
     }
-    try {
-      await dotenv.load(fileName: '.env');
-    } catch (_) {
-      // .env missing is expected until the developer copies .env.example.
-    }
-    _baseUrl = dotenv.env['RETAIL_SUITE_BASE_URL'] ?? '';
   }
 
   /// Frappe REST conventions used throughout the API layer.
