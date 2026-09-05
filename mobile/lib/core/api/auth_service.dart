@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../config/app_config.dart';
 import '../storage/secure_storage.dart';
@@ -24,6 +25,18 @@ class AuthService {
         AppConfig.loginPath,
         data: {'usr': usr, 'pwd': pwd},
       );
+
+      if (kIsWeb) {
+        // On Flutter Web, browsers never expose the Set-Cookie header to
+        // JS (CORS or not — this is a browser security rule, not a config
+        // issue). The browser stores/sends the session cookie itself as
+        // long as `withCredentials` is set (see ApiClient) and the server
+        // responds with Access-Control-Allow-Credentials: true plus an
+        // exact (non-wildcard) Access-Control-Allow-Origin. We just record
+        // that we're logged in; we don't hold the cookie value ourselves.
+        await _storage.saveSession(cookie: 'web-session', user: usr);
+        return AuthResult(success: true);
+      }
 
       final setCookie = response.headers['set-cookie'];
       if (setCookie == null || setCookie.isEmpty) {

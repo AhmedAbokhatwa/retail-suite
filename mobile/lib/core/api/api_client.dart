@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../config/app_config.dart';
 import '../storage/secure_storage.dart';
@@ -18,14 +19,24 @@ class ApiClient {
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 15),
             headers: {'Content-Type': 'application/json'},
+            // Needed on Flutter Web only: tells the browser to send/accept
+            // cookies on cross-origin requests. Ignored on Android/iOS,
+            // where there's no browser and no CORS concept at all.
+            extra: {'withCredentials': true},
           ),
         ) {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final cookie = await _storage.sessionCookie;
-          if (cookie != null) {
-            options.headers['Cookie'] = cookie;
+          // Browsers manage cookies themselves and don't allow scripts to
+          // set the Cookie header (silently ignored/blocked) — only do
+          // this manual attachment on native, where we actually hold the
+          // real cookie value.
+          if (!kIsWeb) {
+            final cookie = await _storage.sessionCookie;
+            if (cookie != null) {
+              options.headers['Cookie'] = cookie;
+            }
           }
           handler.next(options);
         },

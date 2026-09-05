@@ -4,6 +4,41 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 2 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** Ahmed ran the app, no emulator attached so `flutter run` fell
+back to Chrome, hit `Cross-Origin Request Blocked` calling
+`https://your-site.example.com` (the old placeholder default).
+
+**Root causes (two, stacked):**
+1. `AppConfig.baseUrl` had a fake placeholder default, so running
+   without `--dart-define=RETAIL_SUITE_BASE_URL=...` silently called a
+   domain that doesn't exist, instead of failing loudly.
+2. Even with the real URL, Flutter Web is subject to the browser's
+   Same-Origin Policy (CORS) and, separately, browsers never expose the
+   `Set-Cookie` response header to JS at all — the original
+   `AuthService` assumed it could always read that header.
+
+**Fixed:**
+- `AppConfig.baseUrl` now has no fallback; missing config fails
+  immediately with an explicit on-screen message (`main.dart`) instead
+  of silently hitting a fake domain.
+- `ApiClient`/`AuthService` now branch on `kIsWeb`: on web, rely on the
+  browser's own cookie jar + `withCredentials: true`; on native
+  (Android/iOS — the actual target platforms), keep the manual
+  cookie read/attach logic, which works fine since there's no browser
+  involved.
+- `mobile/README.md` documents the CORS/dev-server setup needed for
+  Chrome and recommends developing against an Android emulator/iOS
+  simulator instead, since that's the real target and has none of
+  this. Also flagged: the GitHub PAT Ahmed shared in chat should be
+  revoked/rotated since it's now in chat history.
+
+**Still not done:** same as Session 1 (POS/cart, scanning, shifts;
+package fetch/build not verified — no pub.dev access here).
+
+---
+
 ## Session 1 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap`
 **Did:**
