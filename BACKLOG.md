@@ -11,12 +11,14 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 |----|------|-------|--------|-------|
 | **Auth** | | | | |
 | M-010 | Feature | Login (Frappe session cookie) | In Progress | See `mobile/lib/core/api`, `mobile/lib/features/auth` |
+| **POS / Cart — next up after Auth** | | | | |
+| M-015 | Feature | POS Cart screen — cart list, scan-or-search bar with barcode scanning built in, subtotal/discount/total, Cash/Card/Split payment, hold & resume, checkout | Planned (priority) | Merges M-050 + M-120 into one screen per Ahmed's 2026-09-05 direction: barcode scan + split payment live inside the cart itself, not separate later features. Mockup shared in chat. This is the first screen to build after Auth. |
 | **Dashboard** | | | | |
 | M-020 | Feature | Dashboard home — KPIs (today's sales, total profit, low stock count, total products), Quick Actions, latest sale | Planned | From reference screenshots Ahmed shared 2026-09-05 (store-overview style dashboard) |
 | **Products** | | | | |
 | M-030 | Feature | Product list — search, stock-status badges (in stock / low stock / out of stock), price | Planned | Same reference screenshots |
 | M-040 | Feature | Add / edit product | Planned | Feeds the list above |
-| M-050 | Feature | Barcode/product scanning | Planned | Reuse existing `barcode_scan.py` / `mobile_scan.py` endpoints; ties into Product list + POS cart |
+| M-050 | Feature | ~~Barcode/product scanning~~ | Merged into M-015 | Now built directly into the Cart screen instead of a separate task |
 | **Purchases** | | | | |
 | M-060 | Feature | Purchase invoices — list + create | Planned | Reference screenshots |
 | M-070 | Feature | Suppliers — list + manage | Planned | Reference screenshots |
@@ -27,7 +29,7 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | **Reports** | | | | |
 | M-110 | Feature | Reports & analytics — period filter, summary cards, sales trend chart, profit margin | Planned | Reference screenshots |
 | **POS / Operational** | | | | |
-| M-120 | Feature | POS cart (sale/return/draft) | Planned | Mirrors `retail-suite` Vue POS flows; not in reference screenshots but exists in current backend/web app |
+| M-120 | Feature | ~~POS cart (sale/return/draft)~~ | Merged into M-015 | Split payment folded in per Ahmed's direction 2026-09-05 |
 | M-130 | Feature | Shift open/close + reconciliation | Planned | Mirrors `shifts.py` |
 | **Technical** | | | | |
 | M-140 | Technical | Offline support | Future | Needs local cache/sync strategy decision |

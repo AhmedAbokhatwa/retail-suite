@@ -1,0 +1,57 @@
+<!--
+  Reference mockup for M-015 (POS Cart screen), matching the design
+  rhythm of the App Store preview screenshots Ahmed shared. Not part
+  of the app build — just a saved visual reference for the shape of
+  the screen (scan-or-search bar with barcode built in, cart list,
+  totals, Cash/Card/Split payment, checkout).
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>POS Cart mockup reference</title>
+<style>
+  body { font-family: -apple-system, sans-serif; background:#111; display:flex; justify-content:center; padding:40px; }
+  .phone { width:270px; background:#f4f3ef; border-radius:24px; padding:10px; border:1px solid #333; }
+  .screen { background:#fff; border-radius:16px; padding:16px 14px; }
+  .row { display:flex; justify-content:space-between; align-items:center; }
+  .title { font-size:16px; font-weight:600; }
+  .badge { background:#eaf3de; color:#27500a; font-size:12px; padding:2px 10px; border-radius:999px; }
+  .scanbar { display:flex; align-items:center; gap:8px; background:#f4f3ef; border:1px solid #ddd; border-radius:8px; padding:8px 10px; margin:12px 0; font-size:12px; color:#666; }
+  .item { display:flex; justify-content:space-between; margin-bottom:10px; }
+  .item p { margin:0; }
+  .item .name { font-size:13px; font-weight:500; }
+  .item .qty { font-size:12px; color:#888; }
+  .totals { border-top:1px solid #eee; padding-top:10px; margin:12px 0; font-size:12px; color:#666; }
+  .totals .grand { font-size:15px; font-weight:600; color:#111; margin-top:4px; }
+  .totals .row { margin-bottom:4px; }
+  .paytabs { display:flex; gap:6px; margin-bottom:10px; }
+  .paytabs div { flex:1; text-align:center; padding:6px 2px; border-radius:8px; font-size:11px; }
+  .paytabs .active { background:#eaf3de; color:#27500a; font-weight:500; }
+  .paytabs .inactive { border:1px solid #ddd; color:#666; }
+  .checkout { background:#111; color:#fff; text-align:center; padding:10px; border-radius:10px; font-size:14px; font-weight:500; }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen">
+      <div class="row"><span class="title">Cart</span><span class="badge">3 items</span></div>
+      <div class="scanbar">🔍 Scan or search product</div>
+      <div class="item"><div><p class="name">Sunsilk Shampoo 400ml</p><p class="qty">Qty 2</p></div><span>25.00</span></div>
+      <div class="item"><div><p class="name">Olive Oil 1L</p><p class="qty">Qty 1</p></div><span>45.00</span></div>
+      <div class="item"><div><p class="name">Tissue Box 150s</p><p class="qty">Qty 3</p></div><span>19.50</span></div>
+      <div class="totals">
+        <div class="row"><span>Subtotal</span><span>89.50 SAR</span></div>
+        <div class="row"><span>Discount</span><span>-5.00 SAR</span></div>
+        <div class="row grand"><span>Total</span><span>84.50 SAR</span></div>
+      </div>
+      <div class="paytabs">
+        <div class="active">Cash</div>
+        <div class="inactive">Card</div>
+        <div class="inactive">Split</div>
+      </div>
+      <div class="checkout">Checkout · 84.50 SAR</div>
+    </div>
+  </div>
+</body>
+</html>

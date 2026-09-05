@@ -4,6 +4,35 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 5 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Ahmed asked for a POS/Cart screen mockup matching the design rhythm of
+the reference screenshots, then directed: fold barcode scanning and
+split payment directly into the Cart screen itself, and make this the
+first task after Auth (ahead of Dashboard/Products/etc.).
+
+- Shared a mockup in chat (cart list, scan-or-search bar with barcode
+  built in, subtotal/discount/total, Cash/Card/Split payment tabs,
+  checkout). Saved a static copy at `mobile/design/pos_cart_mockup.html`
+  for reference.
+- **BACKLOG.md reshuffled**: new `M-015` inserted right after `M-010`
+  (Auth) — this is the numbering convention (gaps of 10) doing exactly
+  what it's for. `M-015` merges the old `M-050` (barcode scanning) and
+  `M-120` (POS cart) into one screen; both old rows kept in the table
+  but marked "Merged into M-015" rather than deleted, so the history
+  of the decision isn't lost.
+- **Build order is now**: Auth (M-010, code done, untested — see
+  device/emulator blockers below) → **POS Cart w/ barcode + split
+  payment (M-015, next up)** → Dashboard → Products → Purchases →
+  Invoices → Reports → Shifts.
+
+**Still not done:** platform folders (M-160) still need `flutter
+create .` run + committed on Ahmed's machine before any of this can
+actually run; no pub.dev access here to verify packages.
+
+---
+
 ## Session 4 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
