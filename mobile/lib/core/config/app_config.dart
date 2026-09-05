@@ -1,24 +1,38 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'bench_config_reader_stub.dart'
+    if (dart.library.io) 'bench_config_reader_io.dart';
+
 /// Central place for environment/config values.
 ///
-/// The base URL comes from `.env` (see `.env.example`) instead of a
-/// hardcoded constant. Important: this app runs on a phone, emulator,
-/// or browser — a different machine (or at least a different network
-/// namespace) from wherever `bench` is running — so it can NEVER
-/// literally read your bench's `sites/common_site_config.json` off
-/// disk. `.env` is the client-side equivalent: one file, edited once
-/// per developer machine, git-ignored because the reachable URL
-/// differs per device/emulator (see `.env.example` for the options —
-/// 10.0.2.2 for the Android emulator, your LAN IP for a physical
-/// device, etc.). Keep the port in sync with `webserver_port` in
-/// `common_site_config.json`.
+/// Resolution order for the base URL:
+/// 1. The bench's own `sites/common_site_config.json` — only findable
+///    when this app runs as a Linux/macOS/Windows Desktop process on
+///    the SAME machine as the bench (this project lives inside the
+///    bench's `apps/` folder, so the relative path is real). Nothing
+///    to configure for that case.
+/// 2. `.env` (`RETAIL_SUITE_BASE_URL`, see `.env.example`) — required
+///    for Android, iOS, and Web, since those run on a different
+///    device/sandbox and can never read the bench's files directly.
 class AppConfig {
   AppConfig._();
 
-  static String get baseUrl => dotenv.env['RETAIL_SUITE_BASE_URL'] ?? '';
+  static String _baseUrl = '';
+  static String get baseUrl => _baseUrl;
 
-  static Future<void> load() => dotenv.load(fileName: '.env');
+  static Future<void> load() async {
+    final fromBench = await readBenchWebserverUrl();
+    if (fromBench != null) {
+      _baseUrl = fromBench;
+      return;
+    }
+    try {
+      await dotenv.load(fileName: '.env');
+    } catch (_) {
+      // .env missing is expected until the developer copies .env.example.
+    }
+    _baseUrl = dotenv.env['RETAIL_SUITE_BASE_URL'] ?? '';
+  }
 
   /// Frappe REST conventions used throughout the API layer.
   static const String loginPath = '/api/method/login';

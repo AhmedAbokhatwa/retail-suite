@@ -4,6 +4,44 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 4 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+**1) Bench config auto-detection (Ahmed was right to push back on `.env`-only):**
+- Added `mobile/lib/core/config/bench_config_reader_{io,stub}.dart`
+  (conditional import, `dart.library.io`). On Desktop, searches upward
+  from the working directory for `sites/common_site_config.json` and
+  reads `webserver_port` from it directly — since this project lives
+  inside the bench's own `apps/` folder on the same machine, that file
+  really is on the same disk. Returns null (falls through to `.env`)
+  on Web, and naturally on Android/iOS too since there's no bench
+  filesystem inside a phone sandbox.
+- `.env` is now only needed for Android/iOS/Web.
+
+**2) BACKLOG.md restructured** around the 5 screens from the reference
+screenshots Ahmed shared (Dashboard, Products, Purchases, Invoices,
+Reports) plus the existing POS/Shifts items. IDs now use gaps of 10
+per section (M-010, M-020...) specifically so a new feature can be
+inserted between two existing ones without renumbering everything —
+convention documented at the top of BACKLOG.md itself.
+
+**3) Found and fixed a recurring bug on my end:** `mobile/README.md`
+kept vanishing from every commit despite being created and `git add`ed
+— traced it to the *repo's own root `.gitignore`* having a bare
+`README.md` rule that silently excludes it from any folder, mine
+included. Fixed with a `!README.md` override in `mobile/.gitignore`.
+If a file I create keeps disappearing from a diff, check `git
+check-ignore -v <path>` first — this cost a few sessions of silent
+data loss before I found it.
+
+**Still not done:** same as before — POS/Products/Purchases/Invoices/
+Reports/Shifts screens (now itemized in BACKLOG.md); `android/`,
+`ios/`, `linux/` platform folders still need `flutter create .` run
+on Ahmed's machine and committed (M-160); package fetch/build not
+verified here (no pub.dev access).
+
+---
+
 ## Session 3 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 **Trigger:** Ahmed wanted config to come from a file (like the bench's
