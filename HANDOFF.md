@@ -4,6 +4,50 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 7 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built M-015 (POS Cart screen) for real, under `mobile/lib/features/cart/`:
+- `cart_item.dart`, `cart_state.dart` — model + immutable state (items,
+  discount, payment method incl. split, computed subtotal/total).
+- `cart_provider.dart` — Riverpod `CartController` (add/update/remove
+  item, set discount/payment, checkout).
+- `product_search_service.dart` — calls the real backend:
+  `retail.retail.api.posapp.get_items` (confirmed via reading
+  `posapp.py`; it auto-detects barcode vs item-code vs text search
+  server-side via `resolve_pos_search`, so a scanned barcode and a
+  typed search both just go through this one call).
+- `cart_service.dart` — checkout calls `retail.retail.api.invoice.save_invoice`
+  (confirmed via reading `invoice.py`) with `payments: [{mode_of_payment,
+  amount}, ...]`, matching Cash/Card/Split directly. Deliberately targets
+  `save_invoice` (draft) rather than `submit_invoice` (final submit) —
+  submit_invoice pulls cost_center/warehouse/tax settings from the POS
+  Profile and enforces partial-payment rules, safer to get a correct
+  draft landing first and treat final submit as an explicit follow-up.
+- `barcode_scan.dart` — camera scanner via `mobile_scanner`, with a
+  manual-entry dialog fallback on platforms it doesn't support
+  (Linux/Windows desktop — checked via `defaultTargetPlatform`, not
+  `dart:io Platform`, so it stays Web-safe too).
+- Wired into `app/router.dart` at `/cart`; Home screen now has an
+  "Open Cart" button instead of a placeholder message.
+- Added `mobile_scanner: ^5.2.3` to `pubspec.yaml`.
+
+**Known gap, tracked as M-016 (blocked on Ahmed):** `posapp.get_items`
+needs the *full* POS Profile document server-side, not just a name —
+fetched via the standard Frappe REST resource endpoint
+(`GET /api/resource/POS Profile/<name>`). There's no profile/customer
+picker UI yet, so `pos_config.dart` hardcodes placeholders
+(`defaultPosProfileName = 'Default'`, `defaultCustomerName = 'Walk-in
+Customer'`) — these need to match something real in Ahmed's site, or
+this needs a proper picker before search/checkout will actually work
+end to end.
+
+**Not verified:** no pub.dev/build access here, so none of this has
+been compiled or run — needs `flutter pub get` + a real test on
+Ahmed's machine (Desktop is easiest, per the CORS/KVM history above).
+
+---
+
 ## Session 6 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 **Trigger:** Ahmed ran `flutter run -d web-server ... --dart-define=RETAIL_SUITE_BASE_URL=...`

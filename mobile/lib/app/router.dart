@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_provider.dart';
 import '../features/auth/login_screen.dart';
+import '../features/cart/cart_screen.dart';
 
-/// Placeholder home screen — first real screen (POS/cart, scanning,
-/// or shifts — see BACKLOG.md) replaces this once Ahmed picks priority.
+/// Placeholder home screen — next real screens (Dashboard, Products,
+/// Purchases, Invoices, Reports — see BACKLOG.md) replace this one by
+/// one.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -22,7 +24,13 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: const Center(child: Text('Logged in. Next screen goes here.')),
+      body: Center(
+        child: FilledButton.icon(
+          onPressed: () => GoRouter.of(context).push('/cart'),
+          icon: const Icon(Icons.shopping_cart),
+          label: const Text('Open Cart'),
+        ),
+      ),
     );
   }
 }
@@ -43,6 +51,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(path: '/cart', builder: (context, state) => const CartScreen()),
     ],
   );
 });

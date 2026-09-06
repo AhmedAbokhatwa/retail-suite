@@ -12,7 +12,8 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | **Auth** | | | | |
 | M-010 | Feature | Login (Frappe session cookie) | In Progress | See `mobile/lib/core/api`, `mobile/lib/features/auth` |
 | **POS / Cart — next up after Auth** | | | | |
-| M-015 | Feature | POS Cart screen — cart list, scan-or-search bar with barcode scanning built in, subtotal/discount/total, Cash/Card/Split payment, hold & resume, checkout | Planned (priority) | Merges M-050 + M-120 into one screen per Ahmed's 2026-09-05 direction: barcode scan + split payment live inside the cart itself, not separate later features. Mockup shared in chat. This is the first screen to build after Auth. |
+| M-015 | Feature | POS Cart screen — cart list, scan-or-search bar with barcode scanning built in, subtotal/discount/total, Cash/Card/Split payment, hold & resume, checkout | In Progress | Merges M-050 + M-120 into one screen per Ahmed's 2026-09-05 direction: barcode scan + split payment live inside the cart itself, not separate later features. Mockup shared in chat. Search/add/checkout built and wired to real backend endpoints (`posapp.get_items`, `invoice.save_invoice`); hold & resume not built yet. |
+| M-016 | Technical | POS Profile + default customer picker | Blocked | `M-015`'s search/checkout calls need a real POS Profile (`posapp.get_items` needs the full profile doc) and a customer — currently hardcoded placeholders in `pos_config.dart` (`'Default'` / `'Walk-in Customer'`). Needs Ahmed to confirm real POS Profile name(s) or a picker screen. |
 | **Dashboard** | | | | |
 | M-020 | Feature | Dashboard home — KPIs (today's sales, total profit, low stock count, total products), Quick Actions, latest sale | Planned | From reference screenshots Ahmed shared 2026-09-05 (store-overview style dashboard) |
 | **Products** | | | | |
