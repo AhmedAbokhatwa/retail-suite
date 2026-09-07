@@ -4,6 +4,44 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 9 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built the real Dashboard (M-020) from Figma node `1:419` and made it
+the actual post-login landing screen — replaced the old placeholder
+`HomeScreen` entirely, `/` now routes to `DashboardScreen`.
+
+- `features/dashboard/dashboard_screen.dart`: header (shop name,
+  scan icon → Cart, avatar), `TrialIndicatorBar` (now actually wired
+  in, not just standalone — M-200 done for real), today's revenue
+  card with Cash/Card split, stock alert banner, Express Actions grid
+  (New Sale + Scan Barcode → real `/cart`; Add Product + Create
+  Invoice → snackbar "coming soon", since M-040/M-080 don't exist
+  yet), Quick Pick fast keys (tapping adds a real `CartItem` to the
+  real cart via `cartControllerProvider` — genuine integration, not
+  just visual), Recent Sales list (mock — no list endpoint wired,
+  that's M-080/M-110's job).
+- `app/bottom_nav.dart`: shared 5-tab bottom nav (Dashboard/Products/
+  Invoices/Reports/Settings) matching the design. Products/Invoices/
+  Reports show a "coming soon" snackbar since those screens don't
+  exist yet; Dashboard and Settings actually navigate. Added to both
+  Dashboard and Settings screens. Logged as **M-025** (Future): this
+  approach rebuilds the whole screen per tab switch since each tab is
+  a separately pushed route — a `StatefulShellRoute` would avoid that,
+  worth doing once Products/Invoices/Reports are real.
+- Removed the "Preview: Free Trial Dialog / Trial Expired Sheet"
+  buttons that lived on the old placeholder Home — no longer needed
+  now that there's a real Dashboard; those dialogs still exist and
+  work (`showFreeTrialDialog`/`showTrialExpiredSheet`), just not
+  wired to a real trigger yet (M-220, still Blocked).
+
+**Still not done:** M-220/M-230 (subscription status + payment)
+Blocked on Ahmed's decisions. Products/Invoices/Reports screens not
+built. No pub.dev/build access here — none of this compiled or run
+yet.
+
+---
+
 ## Session 8 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

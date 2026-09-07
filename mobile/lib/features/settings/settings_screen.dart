@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/bottom_nav.dart';
 import '../auth/auth_provider.dart';
 import '../subscription/payment_method_sheet.dart';
 import '../subscription/subscription_state.dart';
@@ -125,6 +126,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 4),
     );
   }
 }
