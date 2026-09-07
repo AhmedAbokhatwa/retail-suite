@@ -4,6 +4,60 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 8 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Ahmed connected the Figma MCP connector and shared a Figma file
+(`l2xLt83qATZvLGPblTsvDh`) that turned out to have 4 full screens for
+the trial/subscription flow — more than the "2 screens" it looked
+like from Rocket's earlier summary. Built all 4, pulling real design
+context (`get_design_context`) per screen rather than guessing:
+
+- **M-180** — First Launch Trial Dialog (node `1:234`) → `showFreeTrialDialog()`
+  in `free_trial_screen.dart`. Modal with trial status/days-left/end-date
+  info card, "Don't show again" checkbox, Start Selling / Dismiss.
+- **M-190** — Trial Expired & Restricted Sale (node `1:2`) → `showTrialExpiredSheet()`
+  in `trial_expired_screen.dart`. Bottom sheet with expired badge,
+  feature-preserved checklist, Upgrade Plan / View Existing Records.
+  The read-only Sales Invoices list behind it in the design is M-080's
+  job — not duplicated here.
+- **M-200** — Dashboard trial indicator (sub-node `1:422` of `1:419`)
+  → standalone `TrialIndicatorBar` widget. Not wired into a Dashboard
+  yet since M-020 hasn't started — drop it in once that screen exists.
+- **M-210** — Settings & Subscription screen (node `1:689`) →
+  `SettingsScreen` at `/settings`, reachable from Home's new settings
+  icon. Shop profile card, subscription card (current plan, trial
+  timer, Products/Invoices usage meters, Upgrade Plan), 4 device/
+  cashier tool tiles (all UI-only placeholders — no backend behind
+  printer/scanner/tax/backup yet). "Log Out Cashier Session" is wired
+  to the real `AuthController.logout()`, not mocked.
+
+**Approach for all 4:** colors/text/spacing pulled directly from
+Figma's design context per node; icons swapped from the design's SVGs
+to Material `Icons.*` to match how the rest of this app already does
+it (cart_screen.dart, login_screen.dart) — no separate SVG asset
+pipeline was introduced.
+
+Replaced the placeholder versions of `free_trial_screen.dart` /
+`trial_expired_screen.dart` I'd written from general knowledge in an
+earlier, never-committed session — those were guesses before the real
+design existed; this session's versions are the real ones.
+
+Extended `subscription_state.dart`'s `SubscriptionInfo` with usage
+limits (`productsUsed/Limit`, `invoicesUsed/Limit`) and a trial-end
+date label, all still mock data per M-220.
+
+Home screen now has: a settings icon (→ `/settings`), and two labeled
+preview buttons for the trial dialog/sheet (explicitly NOT real
+triggers — M-220 still decides when these actually fire).
+
+**Still not done:** M-220 (real status check) and M-230 (payment
+processing) remain Blocked on Ahmed's decisions. Device/cashier tool
+tiles in Settings are inert placeholders. No pub.dev/build access
+here — none of this has been compiled or run yet.
+
+---
+
 ## Session 7 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
