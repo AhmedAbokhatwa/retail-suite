@@ -16,7 +16,7 @@ class AppBottomNav extends StatelessWidget {
 
   static const _tabs = [
     (icon: Icons.dashboard_outlined, label: 'Dashboard', route: '/'),
-    (icon: Icons.inventory_2_outlined, label: 'Products', route: null),
+    (icon: Icons.inventory_2_outlined, label: 'Products', route: '/products'),
     (icon: Icons.receipt_long_outlined, label: 'Invoices', route: null),
     (icon: Icons.bar_chart_outlined, label: 'Reports', route: null),
     (icon: Icons.settings_outlined, label: 'Settings', route: '/settings'),

@@ -4,6 +4,37 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 10 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built the Products screen (M-030), wired to real backend data — no
+Figma design exists for this one (the shared file only had Dashboard/
+Trial/Settings), so it's built in the same visual language established
+in those (green #006948, card style) rather than guessed from scratch.
+
+- `features/products/products_screen.dart`: search bar, category
+  filter chips, 2-column product grid with stock-status badge (In
+  Stock / Low Stock / Out of Stock, derived from `actual_qty`), "+"
+  button adds straight to the real Cart via `cartControllerProvider`.
+- `product_search_service.dart` extended: `list({query, itemGroup})`
+  (empty query is valid here, unlike Cart's `search()`) and
+  `itemGroups()` (standard `Item Group` REST resource list) added
+  alongside the existing `search()` Cart uses — confirmed
+  `posapp.get_items` also returns `actual_qty`, `item_group`, `image`
+  by reading `posapp.py` again, so none of this is guessed.
+- `CartItem` gained optional `actualQty`/`itemGroup`/`imageUrl` fields
+  (display-only, don't affect any cart math) so Products and Cart can
+  share one model instead of two near-duplicates.
+- `/products` wired into the router and into `AppBottomNav`'s
+  Products tab (previously a "coming soon" snackbar).
+
+**Still not done:** M-040 (add/edit product), M-220/M-230
+(subscription status + payment, Blocked on Ahmed), Purchases/
+Invoices/Reports/Shifts. No pub.dev/build access here — none of this
+compiled or run yet.
+
+---
+
 ## Session 9 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

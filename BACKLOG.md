@@ -18,7 +18,7 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | M-020 | Feature | Dashboard home — KPIs (today's sales, total profit, low stock count, total products), Quick Actions, latest sale | Completed | Built from Figma node `1:419`, replacing the placeholder Home screen as the real post-login `/` route. Revenue split, stock alert, recent sales are mock (no list endpoint wired yet — M-080/M-110). Express Actions (New Sale, Scan Barcode) and Quick Pick items wire to the real Cart. |
 | M-025 | Technical | Migrate bottom nav (`AppBottomNav`) to a `go_router` `StatefulShellRoute` | Future | Currently each tab is a separate pushed route with its own copy of the nav bar (simple, works, but full-screen rebuild on tab switch). Worth doing once Products/Invoices/Reports are real screens. |
 | **Products** | | | | |
-| M-030 | Feature | Product list — search, stock-status badges (in stock / low stock / out of stock), price | Planned | Same reference screenshots |
+| M-030 | Feature | Product list — search, stock-status badges (in stock / low stock / out of stock), price | Completed | No Figma design exists for this screen — built in the established visual language (green #006948, card style) instead. Wired to real backend: `posapp.get_items` for list/search/category filter, `Item Group` resource for category chips. Tapping "+" adds straight to the real Cart. |
 | M-040 | Feature | Add / edit product | Planned | Feeds the list above |
 | M-050 | Feature | ~~Barcode/product scanning~~ | Merged into M-015 | Now built directly into the Cart screen instead of a separate task |
 | **Purchases** | | | | |
