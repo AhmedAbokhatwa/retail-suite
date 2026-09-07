@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/bottom_nav.dart';
 import '../cart/cart_item.dart';
 import '../cart/cart_provider.dart';
+import 'product_edit_screen.dart';
 
 // BACKLOG M-030/M-040. No Figma design exists for this screen (the
 // shared file only covered Dashboard/Trial/Settings) — built in the
@@ -78,6 +79,13 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
+  Future<void> _openEdit({CartItem? existing}) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ProductEditScreen(existing: existing)),
+    );
+    if (saved == true) _loadProducts();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -144,6 +152,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         ],
       ),
       bottomNavigationBar: const AppBottomNav(currentIndex: 1),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openEdit(),
+        backgroundColor: _kGreen,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Product'),
+      ),
     );
   }
 
@@ -171,15 +185,16 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           childAspectRatio: 0.78,
         ),
         itemCount: _products.length,
-        itemBuilder: (context, i) => _ProductCard(product: _products[i]),
+        itemBuilder: (context, i) => _ProductCard(product: _products[i], onEdit: () => _openEdit(existing: _products[i])),
       ),
     );
   }
 }
 
 class _ProductCard extends ConsumerWidget {
-  const _ProductCard({required this.product});
+  const _ProductCard({required this.product, required this.onEdit});
   final CartItem product;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -190,9 +205,13 @@ class _ProductCard extends ConsumerWidget {
             ? ('Low stock', _kLowStockBg, _kLowStockText)
             : ('In stock', _kInStockBg, _kInStockText);
 
-    return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-      child: Column(
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onEdit,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
@@ -258,6 +277,7 @@ class _ProductCard extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

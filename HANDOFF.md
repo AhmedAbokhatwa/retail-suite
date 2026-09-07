@@ -4,6 +4,36 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 11 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built Add/Edit Product (M-040), wired to real backend — confirmed
+`retail.retail.api.inventory.add_item` / `update_item` exist and are
+built for exactly this (read `inventory.py` before writing any code,
+not guessed).
+
+- `product_edit_service.dart`: `addItem()` / `updateItem()` posting
+  `item_data` JSON to those two endpoints.
+- `product_edit_screen.dart`: one screen, two modes — `existing: null`
+  = Add, `existing: <CartItem>` = Edit. Fields: name, category (item
+  group — free text for now, must match an existing group exactly;
+  no group picker yet), price, UOM.
+- Wired into `products_screen.dart`: a FAB opens Add; tapping a
+  product card body (not the "+" add-to-cart circle) opens Edit for
+  that item. Both refresh the list on successful save.
+
+**Known gap:** image upload isn't built — both backend endpoints
+accept a base64 `image` field, but there's no image picker UI yet.
+Category field is free text, not a dropdown from `itemGroups()` (the
+Products screen already fetches that list for the filter chips, just
+not reused here yet) — worth doing as a small follow-up.
+
+**Still not done:** M-220/M-230 (subscription status + payment,
+Blocked on Ahmed), Purchases/Invoices/Reports/Shifts. No pub.dev/
+build access here — none of this compiled or run yet.
+
+---
+
 ## Session 10 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
