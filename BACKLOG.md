@@ -22,8 +22,8 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | M-040 | Feature | Add / edit product | Completed | Wired to real backend: `inventory.add_item` / `inventory.update_item` (confirmed by reading `inventory.py` — dedicated endpoints, not guessed). FAB "Add Product" on Products screen; tapping a product card (not the "+" add-to-cart button) opens Edit. Image upload not included (both endpoints support it via base64, but no image picker built yet). |
 | M-050 | Feature | ~~Barcode/product scanning~~ | Merged into M-015 | Now built directly into the Cart screen instead of a separate task |
 | **Purchases** | | | | |
-| M-060 | Feature | Purchase invoices — list + create | Planned | Reference screenshots |
-| M-070 | Feature | Suppliers — list + manage | Planned | Reference screenshots |
+| M-060 | Feature | Purchase invoices — list + create | Completed | No custom backend endpoint exists (unlike Cart/Products) — confirmed by listing `retail/retail/api/`, no purchase-specific file. Uses Frappe's standard `/api/resource/Purchase Invoice` REST directly. Reachable from Products screen's app bar icon (not a bottom-nav tab — this Figma's nav bar has Settings in that slot instead, see M-210). |
+| M-070 | Feature | Suppliers — list + manage | Completed | Same standard-REST approach, `/api/resource/Supplier`. Combined with M-060 into one `PurchasesScreen` with an Invoices/Suppliers toggle, matching the earlier reference screenshot's combined Purchases+Suppliers layout. |
 | **Sales Invoices** | | | | |
 | M-080 | Feature | Sales invoices — list + quick create | Planned | Reference screenshots |
 | M-090 | Feature | Invoice payment status (paid / partially paid / unpaid) | Planned | Reference screenshots |

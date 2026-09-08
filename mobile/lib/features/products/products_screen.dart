@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/bottom_nav.dart';
 import '../cart/cart_item.dart';
 import '../cart/cart_provider.dart';
+import '../purchases/purchases_screen.dart';
 import 'product_edit_screen.dart';
 
 // BACKLOG M-030/M-040. No Figma design exists for this screen (the
@@ -95,6 +96,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         elevation: 0.5,
         automaticallyImplyLeading: false,
         title: const Text('Products', style: TextStyle(color: _kHeading, fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.local_shipping_outlined),
+            tooltip: 'Purchases & Suppliers',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PurchasesScreen()),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [

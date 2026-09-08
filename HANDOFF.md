@@ -4,6 +4,40 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 12 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built Purchases (M-060) + Suppliers (M-070) as one combined screen.
+Checked `retail/retail/api/` first — no `purchase.py`/`supplier.py`
+exists, unlike Cart/Products which had dedicated `posapp`/`inventory`
+endpoints. Used Frappe's standard `/api/resource/<Doctype>` REST
+directly instead (`Purchase Invoice`, `Supplier`) — the normal way to
+work with a doctype that has no bespoke endpoint.
+
+- `purchase_service.dart`: `listSuppliers()`, `createSupplier()`,
+  `listPurchaseInvoices()`, `createPurchaseInvoice()`.
+- `purchases_screen.dart`: single screen, `SegmentedButton` toggles
+  between an Invoices list and a Suppliers list; FAB adapts
+  ("Create Invoice" / "Add Supplier") to whichever tab is active.
+- `create_purchase_invoice_screen.dart`: supplier dropdown + item
+  search (reuses `productSearchServiceProvider` — same search Cart
+  uses) + line list + total, posts to `Purchase Invoice`.
+- `add_supplier_screen.dart`: simple name/phone form, posts to
+  `Supplier`.
+
+**Navigation note:** this Figma's bottom nav is Dashboard/Products/
+Invoices/Reports/Settings — no Purchases slot (an earlier reference
+screenshot set had one instead of Settings, but the actual design we
+built from doesn't). Rather than force a 6th tab or drop Settings,
+Purchases is reachable from an icon in the Products screen's app bar
+and pushed via `Navigator`, not a root `go_router` route.
+
+**Still not done:** Sales Invoices (M-080/090/100), Reports (M-110),
+Shifts (M-130), M-220/M-230 (Blocked on Ahmed). No pub.dev/build
+access here — none of this compiled or run yet.
+
+---
+
 ## Session 11 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
