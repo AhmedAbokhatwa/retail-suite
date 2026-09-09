@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -42,7 +43,7 @@ class InvoiceListService {
 
   /// Standard Frappe print-format PDF download — no custom endpoint
   /// needed for this, Frappe already exposes it for every doctype.
-  Future<List<int>> downloadPdfBytes(String invoiceName) async {
+  Future<Uint8List> downloadPdfBytes(String invoiceName) async {
     final response = await _apiClient.dio.get(
       '/api/method/frappe.utils.print_format.download_pdf',
       queryParameters: {
@@ -52,6 +53,6 @@ class InvoiceListService {
       },
       options: Options(responseType: ResponseType.bytes),
     );
-    return response.data as List<int>;
+    return Uint8List.fromList(response.data as List<int>);
   }
 }

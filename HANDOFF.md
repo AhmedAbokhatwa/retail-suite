@@ -4,6 +4,33 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 16 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** first real build attempt on Ahmed's machine (Android via
+Gradle) — two compile errors in `invoices_screen.dart`.
+
+**My mistake:** `_sharePdf()` used `SharePlus.instance.share(ShareParams(...))`,
+a newer share_plus API that isn't present in whatever version actually
+resolved from `share_plus: ^10.1.2` — I wrote it from general
+knowledge of the package without verifying against the resolved
+version, since there's no pub.dev access in this environment to check.
+
+**Fixed:**
+- Switched to `Share.shareXFiles([XFile.fromData(...)], subject: ...)`
+  — the long-stable API across share_plus 6.x through 10.x, safer bet
+  without being able to pin/verify the exact resolved version here.
+- `InvoiceListService.downloadPdfBytes()` was typed to return
+  `List<int>`, but `XFile.fromData` requires `Uint8List` specifically
+  — dio's `ResponseType.bytes` actually returns a `Uint8List` at
+  runtime, the declared return type just didn't say so. Fixed with
+  `Uint8List.fromList(...)`.
+
+This is the first real compile feedback from an actual build — expect
+more small fixes like this as Ahmed works through `flutter pub get` +
+build on his machine, since none of this has been compiled here.
+
+---
+
 ## Session 15 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

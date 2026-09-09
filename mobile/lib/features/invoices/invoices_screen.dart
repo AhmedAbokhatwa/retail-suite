@@ -70,11 +70,9 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     setState(() => _sharing.add(invoice.name));
     try {
       final bytes = await ref.read(invoiceListServiceProvider).downloadPdfBytes(invoice.name);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(bytes, name: '${invoice.name}.pdf', mimeType: 'application/pdf')],
-          subject: invoice.name,
-        ),
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, name: '${invoice.name}.pdf', mimeType: 'application/pdf')],
+        subject: invoice.name,
       );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to share PDF: $e')));
