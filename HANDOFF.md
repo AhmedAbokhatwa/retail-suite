@@ -4,6 +4,47 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 15 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Closed both remaining gaps Ahmed asked for.
+
+**M-040 image upload:** added `image_picker`. `ProductEditScreen` now
+has a tappable photo box (existing image shown in edit mode); on
+save, the picked file is read as bytes and base64-encoded into
+`data:image/<ext>;base64,<...>`, matching exactly what
+`inventory.py`'s `handle_item_image` expects (confirmed by reading
+that function, not guessed at). `ProductEditService.addItem`/
+`updateItem` gained an `imageDataUri` param.
+
+**M-135 close shift — turned out NOT to be blocked, just misfiled.**
+I'd searched `shifts.py` for a close endpoint in Session 14 and found
+nothing, but the real one lives on the `pos_closing_shift` doctype
+controller instead: `get_shift_summary` (expected amount per payment
+method, computed server-side from every sale/payment on the shift)
+and `make_closing_shift_from_opening` (does the actual close). Found
+by reading `retail/retail/doctype/pos_closing_shift/pos_closing_shift.py`
+directly.
+
+Important behavior confirmed from that file: the server computes
+`expected = opening_amount + expected_amount` per mode of payment and
+requires the cashier's counted `closingBalance` to match it exactly —
+`frappe.throw`s otherwise, no partial/variance close allowed. Built
+`close_shift_screen.dart` accordingly: shows expected total per
+payment method, pre-fills the input with it (editable), and surfaces
+the server's error message verbatim if the count doesn't match rather
+than trying to interpret or work around it.
+
+**BACKLOG status: every single item is now Completed except M-220/
+M-230 (subscription status + payment), which stay Blocked on Ahmed's
+decisions about the actual mechanism.**
+
+**Still not verified:** no pub.dev/build access here — none of this
+has been compiled or run. Ahmed running `flutter pub get` + `flutter
+run` on his machine is the next real step.
+
+---
+
 ## Session 14 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

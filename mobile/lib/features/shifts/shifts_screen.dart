@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
+import 'close_shift_screen.dart';
 import 'shift_provider.dart';
 
-// BACKLOG M-130. No Figma design — built in the established visual
-// language. Wired to real `shifts.py` endpoints for check/open/stats;
-// closing a shift is a known gap (M-135, see shift_service.dart).
+// BACKLOG M-130/M-135. No Figma design — built in the established
+// visual language. Wired to real `shifts.py` endpoints for
+// check/open/stats, and to the real close-shift endpoint found on
+// the `pos_closing_shift` doctype controller (see close_shift_screen.dart).
 
 const _kGreen = Color(0xFF006948);
 const _kHeading = Color(0xFF141B2B);
@@ -67,7 +69,7 @@ class _ShiftsScreenState extends ConsumerState<ShiftsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (_openShift != null) _CurrentShiftCard(shift: _openShift!) else _NoShiftCard(onOpen: _openNewShift),
+                  if (_openShift != null) _CurrentShiftCard(shift: _openShift!, onClosed: _load) else _NoShiftCard(onOpen: _openNewShift),
                   const SizedBox(height: 20),
                   if (_stats != null) _StatsSection(stats: _stats!),
                 ],
@@ -107,8 +109,9 @@ class _NoShiftCard extends StatelessWidget {
 }
 
 class _CurrentShiftCard extends StatelessWidget {
-  const _CurrentShiftCard({required this.shift});
+  const _CurrentShiftCard({required this.shift, required this.onClosed});
   final Map<String, dynamic> shift;
+  final VoidCallback onClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -135,9 +138,14 @@ class _CurrentShiftCard extends StatelessWidget {
           Text('Started ${opening?['period_start_date'] ?? ''}', style: const TextStyle(fontSize: 13, color: _kHeading)),
           const SizedBox(height: 16),
           OutlinedButton(
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Close Shift — not available yet (BACKLOG M-135, no confirmed endpoint)')),
-            ),
+            onPressed: opening == null
+                ? null
+                : () async {
+                    final closed = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => CloseShiftScreen(openingShift: Map<String, dynamic>.from(opening))),
+                    );
+                    if (closed == true) onClosed();
+                  },
             child: const Text('Close Shift'),
           ),
         ],

@@ -13,7 +13,9 @@ class ProductSaveResult {
 /// Wraps `retail.retail.api.inventory.add_item` / `update_item` —
 /// real endpoints built for exactly this (confirmed by reading
 /// `inventory.py`), not guessed. Both take a JSON `item_data` blob of
-/// standard `Item` doctype fields.
+/// standard `Item` doctype fields, plus an optional `image` field:
+/// a `data:image/<type>;base64,<...>` string, handled server-side by
+/// `handle_item_image` (also confirmed by reading the file).
 class ProductEditService {
   ProductEditService(this._apiClient);
 
@@ -25,6 +27,7 @@ class ProductEditService {
     double? rate,
     String? uom,
     String? description,
+    String? imageDataUri,
   }) async {
     final itemData = {
       'item_name': itemName,
@@ -32,6 +35,7 @@ class ProductEditService {
       if (rate != null) 'standard_rate': rate,
       if (uom != null && uom.isNotEmpty) 'stock_uom': uom,
       if (description != null && description.isNotEmpty) 'description': description,
+      if (imageDataUri != null) 'image': imageDataUri,
     };
 
     try {
@@ -51,6 +55,7 @@ class ProductEditService {
     double? rate,
     String? uom,
     String? description,
+    String? imageDataUri,
   }) async {
     final itemData = {
       'item_name': itemName,
@@ -58,6 +63,7 @@ class ProductEditService {
       if (rate != null) 'standard_rate': rate,
       if (uom != null && uom.isNotEmpty) 'stock_uom': uom,
       if (description != null && description.isNotEmpty) 'description': description,
+      if (imageDataUri != null) 'image': imageDataUri,
     };
 
     try {

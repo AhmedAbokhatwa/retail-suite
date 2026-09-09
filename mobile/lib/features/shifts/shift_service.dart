@@ -3,17 +3,20 @@ import 'dart:convert';
 import '../../core/api/api_client.dart';
 import '../cart/pos_config.dart';
 
-/// BACKLOG M-130. Real dedicated endpoints exist in `shifts.py` for
-/// opening/checking/viewing shifts — confirmed by reading the file.
-/// No "close shift" endpoint was found there, though (see BACKLOG
-/// M-135) — closing a POS shift in ERPNext normally builds a "POS
-/// Closing Shift" doc with a payment-reconciliation table computed
-/// from the opening shift, which isn't something to guess at without
-/// either finding the real endpoint or confirming the payload shape.
+/// BACKLOG M-130/M-135. Real dedicated endpoints exist in `shifts.py`
+/// for opening/checking/viewing shifts, confirmed by reading the
+/// file. Closing a shift isn't in `shifts.py` — it's a whitelisted
+/// method on the doctype controller itself:
+/// `retail.retail.doctype.pos_closing_shift.pos_closing_shift`, which
+/// has `get_shift_summary` (expected amounts per payment method) and
+/// `make_closing_shift_from_opening` (does the actual close) — found
+/// by reading that controller, not guessed.
 class ShiftService {
   ShiftService(this._apiClient);
 
   final ApiClient _apiClient;
+
+  static const _closingModule = 'retail.retail.doctype.pos_closing_shift.pos_closing_shift';
 
   Future<Map<String, dynamic>?> checkOpenShift(String user) async {
     final response = await _apiClient.dio.get(
@@ -55,5 +58,41 @@ class ShiftService {
       '/api/method/retail.retail.api.shifts.get_shift_statistics',
     );
     return Map<String, dynamic>.from(response.data['message'] as Map);
+  }
+
+  /// Expected amount per payment method, computed server-side from
+  /// every invoice/payment on this shift — what the cashier's actual
+  /// cash count should be compared against before closing.
+  Future<Map<String, dynamic>> shiftSummary(String posOpeningShiftName) async {
+    final response = await _apiClient.dio.get(
+      '/api/method/$_closingModule.get_shift_summary',
+      queryParameters: {'pos_opening_shift_name': posOpeningShiftName},
+    );
+    return Map<String, dynamic>.from(response.data['message'] as Map);
+  }
+
+  /// Closes the shift. `closingDetails` must be
+  /// `[{"modeOfPayment": ..., "closingBalance": ...}, ...]` (exact
+  /// casing the controller expects) — one entry per payment method
+  /// that appeared in [shiftSummary]. The server throws if any
+  /// method's counted amount doesn't match the expected amount
+  /// exactly (`can_close` check in `make_closing_shift_from_opening`),
+  /// so a mismatch surfaces as an error, not a silent partial close.
+  Future<({bool success, String? error})> closeShift({
+    required Map<String, dynamic> openingShift,
+    required List<Map<String, dynamic>> closingDetails,
+  }) async {
+    try {
+      await _apiClient.dio.post(
+        '/api/method/$_closingModule.make_closing_shift_from_opening',
+        data: {
+          'opening_shift': jsonEncode(openingShift),
+          'closing_details': jsonEncode(closingDetails),
+        },
+      );
+      return (success: true, error: null);
+    } catch (e) {
+      return (success: false, error: e.toString());
+    }
   }
 }

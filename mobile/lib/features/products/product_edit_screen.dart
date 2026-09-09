@@ -1,11 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../auth/auth_provider.dart';
 import '../cart/cart_item.dart';
 import 'product_edit_service.dart';
 
 const _kGreen = Color(0xFF006948);
+const _kCardBg = Color(0xFFF1F3FF);
 
 final productEditServiceProvider = Provider(
   (ref) => ProductEditService(ref.watch(apiClientProvider)),
@@ -31,6 +37,12 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   bool _saving = false;
   String? _error;
 
+  // Image state: either a freshly picked file (bytes, kept for both
+  // native and web) or the existing remote URL, shown read-only
+  // (re-uploading isn't required to keep editing other fields).
+  XFile? _pickedImage;
+  String? _pickedImageExtension;
+
   bool get _isEdit => widget.existing != null;
 
   @override
@@ -42,6 +54,22 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     super.dispose();
   }
 
+  Future<void> _pickImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (picked == null) return;
+    setState(() {
+      _pickedImage = picked;
+      _pickedImageExtension = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+    });
+  }
+
+  Future<String?> _imageDataUri() async {
+    if (_pickedImage == null) return null;
+    final bytes = await _pickedImage!.readAsBytes();
+    final type = _pickedImageExtension == 'jpg' ? 'jpeg' : (_pickedImageExtension ?? 'jpeg');
+    return 'data:image/$type;base64,${base64Encode(bytes)}';
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
@@ -51,6 +79,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
 
     final service = ref.read(productEditServiceProvider);
     final rate = double.tryParse(_rateController.text);
+    final imageDataUri = await _imageDataUri();
 
     final result = _isEdit
         ? await service.updateItem(
@@ -59,12 +88,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
             itemGroup: _groupController.text.trim(),
             rate: rate,
             uom: _uomController.text.trim(),
+            imageDataUri: imageDataUri,
           )
         : await service.addItem(
             itemName: _nameController.text.trim(),
             itemGroup: _groupController.text.trim(),
             rate: rate,
             uom: _uomController.text.trim(),
+            imageDataUri: imageDataUri,
           );
 
     if (!mounted) return;
@@ -86,6 +117,36 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Center(
+              child: InkWell(
+                onTap: _pickImage,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(color: _kCardBg, borderRadius: BorderRadius.circular(12)),
+                  clipBehavior: Clip.antiAlias,
+                  child: _pickedImage != null
+                      ? (kIsWeb
+                          ? Image.network(_pickedImage!.path, fit: BoxFit.cover)
+                          : Image.file(File(_pickedImage!.path), fit: BoxFit.cover))
+                      : (widget.existing?.imageUrl != null && widget.existing!.imageUrl!.isNotEmpty
+                          ? Image.network(
+                              widget.existing!.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.add_a_photo_outlined, size: 32),
+                            )
+                          : const Icon(Icons.add_a_photo_outlined, size: 32)),
+                ),
+              ),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: _pickImage,
+                child: Text(_pickedImage == null ? 'Add photo' : 'Change photo'),
+              ),
+            ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Product name'),
