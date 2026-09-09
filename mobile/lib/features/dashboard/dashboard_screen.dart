@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/bottom_nav.dart';
 import '../cart/cart_item.dart';
 import '../cart/cart_provider.dart';
+import '../shifts/shifts_screen.dart';
 import '../subscription/trial_indicator_bar.dart';
 
 // Design source: Figma file l2xLt83qATZvLGPblTsvDh, node 1:419
@@ -54,6 +55,13 @@ class DashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.access_time, color: _kHeading),
+            tooltip: 'Shifts',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ShiftsScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.qr_code_scanner, color: _kHeading),
             onPressed: () => context.push('/cart'),

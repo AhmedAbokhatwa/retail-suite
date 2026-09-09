@@ -29,10 +29,11 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | M-090 | Feature | Invoice payment status (paid / partially paid / unpaid) | Completed | Status badge (Paid/Partly Paid/Unpaid/Overdue/Draft, color-coded) + outstanding amount shown per row — both are standard `Sales Invoice` fields, no extra logic needed. |
 | M-100 | Feature | Invoice PDF sharing | Completed | Standard Frappe `frappe.utils.print_format.download_pdf` endpoint (every doctype has this — not custom). Fetches PDF bytes via the authenticated `ApiClient`, shares via `share_plus`. Added `share_plus: ^10.1.2`. |
 | **Reports** | | | | |
-| M-110 | Feature | Reports & analytics — period filter, summary cards, sales trend chart, profit margin | Planned | Reference screenshots |
+| M-110 | Feature | Reports & analytics — period filter, summary cards, sales trend chart, profit margin | Completed | No report/analytics endpoint exists anywhere in the backend (checked all files in `retail/retail/api/`) — aggregates client-side from the same `Sales Invoice`/`Purchase Invoice` REST the Invoices/Purchases screens use. Sales trend is a hand-rolled bar chart (no charting package added, consistent with the rest of the app). Fine for one shop's data volume; would need a real server-side report if that changes. |
 | **POS / Operational** | | | | |
 | M-120 | Feature | ~~POS cart (sale/return/draft)~~ | Merged into M-015 | Split payment folded in per Ahmed's direction 2026-09-05 |
-| M-130 | Feature | Shift open/close + reconciliation | Planned | Mirrors `shifts.py` |
+| M-130 | Feature | Shift open/close + reconciliation | Completed | Wired to real `shifts.py`: `check_opening_shift`, `get_opening_dialog_data`, `create_opening_voucher`, `get_shift_statistics`. Reachable from a Dashboard app bar icon (no bottom-nav slot, same reasoning as Purchases — M-060). |
+| M-135 | Technical | Close Shift (create the "POS Closing Shift" doc) | Blocked | No whitelisted "close shift" endpoint found in `shifts.py` after reading the whole file — closing a POS shift in ERPNext normally needs a payment-reconciliation table computed from the opening shift, not something to guess at. The Close Shift button in the UI shows a "not available yet" message rather than sending a guessed payload. Needs either a new endpoint or confirmation of the right approach. |
 | **Technical** | | | | |
 | M-140 | Technical | Offline support | Future | Needs local cache/sync strategy decision |
 | M-150 | Technical | CI (build/lint) for Flutter app | Future | Decide GitHub Actions workflow once app compiles |

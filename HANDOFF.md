@@ -4,6 +4,48 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 14 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built the last two BACKLOG screens: Shifts (M-130) and Reports
+(M-110). **All 5 bottom-nav tabs are now real screens** — no more
+"coming soon" placeholders anywhere in the nav.
+
+**Shifts (M-130):**
+- Checked `shifts.py` fully first. Real endpoints exist for
+  checking/opening/viewing shifts (`check_opening_shift`,
+  `get_opening_dialog_data`, `create_opening_voucher`,
+  `get_shift_statistics`) — wired all four.
+- No "close shift" endpoint exists anywhere in the file. Logged as
+  **M-135** (Blocked) rather than guessing a payload — ERPNext's POS
+  Closing Shift normally needs a payment-reconciliation table computed
+  from the opening shift, not something to fabricate. The Close Shift
+  button shows an honest "not available yet" message.
+- Reachable from a Dashboard app bar icon (no bottom-nav slot, same
+  reasoning as Purchases in Session 12).
+
+**Reports (M-110):**
+- No report/analytics endpoint exists anywhere in `retail/retail/api/`
+  (checked every file). `reports_service.dart` aggregates client-side
+  from the same `Sales Invoice`/`Purchase Invoice` REST the Invoices/
+  Purchases screens already use — sums per period, groups sales by day.
+- `reports_screen.dart`: Today/Week/Month/All Time period chips,
+  summary cards (Total Sales, Total Purchases, Net Profit, Profit
+  Margin), and a hand-rolled bar chart for the sales trend (no
+  charting package added — consistent with everything else built this
+  way in this app).
+- Wired `/reports` into the router + `AppBottomNav`.
+
+**Backlog status: every M-0xx/M-1xx item is now Completed except
+M-040's image-upload gap, M-135 (close shift), and M-220/M-230
+(subscription status + payment, both Blocked on Ahmed's decisions).**
+
+**Still not verified:** no pub.dev/build access here — none of this
+has been compiled or run. Next real step is Ahmed running
+`flutter pub get` + `flutter run` and reporting back what breaks.
+
+---
+
 ## Session 13 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
