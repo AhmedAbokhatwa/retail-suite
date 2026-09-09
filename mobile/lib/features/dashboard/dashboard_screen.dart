@@ -210,13 +210,13 @@ class _ExpressActionsGrid extends StatelessWidget {
           icon: Icons.add_box_outlined,
           label: 'Add Product',
           filled: false,
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add Product — coming soon (M-040)'))),
+          onTap: () => context.push('/products'),
         ),
         _ActionTile(
           icon: Icons.receipt_long_outlined,
           label: 'Create Invoice',
           filled: false,
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create Invoice — coming soon (M-080)'))),
+          onTap: () => context.push('/invoices'),
         ),
       ],
     );

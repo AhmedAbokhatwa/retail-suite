@@ -4,6 +4,39 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 13 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Built Sales Invoices: list (M-080), payment status (M-090), PDF
+sharing (M-100). Checked `invoice.py` first — no plain "list all
+invoices" endpoint exists (`get_draft_invoices` needs a POS Opening
+Shift, `get_outstanding_invoices` needs company/currency), so used
+standard `/api/resource/Sales Invoice` REST for the list, same pattern
+as Purchases/Suppliers. "Quick create" in M-080's title is already
+covered — Cart's checkout (M-015) is what actually creates a Sales
+Invoice via `invoice.save_invoice`; this is the list view on top.
+
+- `invoice_list_service.dart`: `listInvoices()` (standard REST) +
+  `downloadPdfBytes()` (Frappe's standard
+  `frappe.utils.print_format.download_pdf` — every doctype has this
+  for free, not custom).
+- `invoices_screen.dart`: search by customer, status badges (Paid/
+  Partly Paid/Unpaid/Overdue/Draft, color-coded), outstanding amount
+  shown in red when > 0, share icon per row.
+- Added `share_plus: ^10.1.2` for the actual PDF sharing (downloads
+  bytes via the authenticated `ApiClient`, then `Share.shareXFiles`
+  with `XFile.fromData` — no temp file/path_provider needed).
+- Wired `/invoices` into the router + `AppBottomNav`'s Invoices tab
+  (previously "coming soon"). Also wired Dashboard's "Add Product"
+  and "Create Invoice" quick actions to their now-real screens
+  (M-040/M-080) instead of snackbars.
+
+**Still not done:** Reports (M-110), Shifts (M-130), M-220/M-230
+(Blocked on Ahmed). No pub.dev/build access here — none of this
+compiled or run yet.
+
+---
+
 ## Session 12 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

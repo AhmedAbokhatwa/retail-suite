@@ -25,9 +25,9 @@ IDs go up in steps of 10 within each section (`M-010`, `M-020`, `M-030`...), on 
 | M-060 | Feature | Purchase invoices — list + create | Completed | No custom backend endpoint exists (unlike Cart/Products) — confirmed by listing `retail/retail/api/`, no purchase-specific file. Uses Frappe's standard `/api/resource/Purchase Invoice` REST directly. Reachable from Products screen's app bar icon (not a bottom-nav tab — this Figma's nav bar has Settings in that slot instead, see M-210). |
 | M-070 | Feature | Suppliers — list + manage | Completed | Same standard-REST approach, `/api/resource/Supplier`. Combined with M-060 into one `PurchasesScreen` with an Invoices/Suppliers toggle, matching the earlier reference screenshot's combined Purchases+Suppliers layout. |
 | **Sales Invoices** | | | | |
-| M-080 | Feature | Sales invoices — list + quick create | Planned | Reference screenshots |
-| M-090 | Feature | Invoice payment status (paid / partially paid / unpaid) | Planned | Reference screenshots |
-| M-100 | Feature | Invoice PDF sharing | Planned | Reference screenshots |
+| M-080 | Feature | Sales invoices — list + quick create | Completed | "Quick create" already covered by Cart's checkout (M-015 → `invoice.save_invoice`). This is the list on top, via standard `/api/resource/Sales Invoice` (no plain-list endpoint exists in `invoice.py` — checked first). Dashboard's "Create Invoice" quick action now links here. |
+| M-090 | Feature | Invoice payment status (paid / partially paid / unpaid) | Completed | Status badge (Paid/Partly Paid/Unpaid/Overdue/Draft, color-coded) + outstanding amount shown per row — both are standard `Sales Invoice` fields, no extra logic needed. |
+| M-100 | Feature | Invoice PDF sharing | Completed | Standard Frappe `frappe.utils.print_format.download_pdf` endpoint (every doctype has this — not custom). Fetches PDF bytes via the authenticated `ApiClient`, shares via `share_plus`. Added `share_plus: ^10.1.2`. |
 | **Reports** | | | | |
 | M-110 | Feature | Reports & analytics — period filter, summary cards, sales trend chart, profit margin | Planned | Reference screenshots |
 | **POS / Operational** | | | | |

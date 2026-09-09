@@ -14,6 +14,7 @@ dependencies:
   dio: ^5.5.0
   flutter_secure_storage: ^9.2.2
   mobile_scanner: ^5.2.3
+  share_plus: ^10.1.2
   freezed_annotation: ^2.4.4
   json_annotation: ^4.9.0
 
