@@ -38,14 +38,14 @@ class ShiftService {
   }
 
   Future<Map<String, dynamic>> openShift({
-    String posProfile = defaultPosProfileName,
+    String? posProfile,
     required String company,
     required List<Map<String, dynamic>> balanceDetails,
   }) async {
     final response = await _apiClient.dio.post(
       '/api/method/retail.retail.api.shifts.create_opening_voucher',
       data: {
-        'pos_profile': posProfile,
+        'pos_profile': posProfile ?? defaultPosProfileName,
         'company': company,
         'balance_details': jsonEncode(balanceDetails),
       },

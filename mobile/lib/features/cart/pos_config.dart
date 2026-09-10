@@ -1,18 +1,48 @@
-/// POS-specific config the app needs but has no UI to choose yet.
+/// POS-specific config, resolved from the real "Retail Setup"
+/// singleton created by the mobile app's Setup Wizard (BACKLOG
+/// M-300 series) — NOT hardcoded. `PosConfig.update()` is called
+/// exactly once, by the router's redirect logic, right after it
+/// fetches `get_setup_status` to decide whether to send the user to
+/// the wizard or the Dashboard. By the time any screen that reads
+/// these values is reachable, setup is guaranteed complete (the
+/// router blocks navigation past `/setup` otherwise), so these are
+/// safe to read as non-null there.
 ///
 /// `retail.retail.api.posapp.get_items` needs the *full* POS Profile
 /// document (not just its name) — server-side it reads settings like
 /// `posa_display_items_in_stock`, `warehouse`, `selling_price_list`
-/// straight off it. We fetch the full doc via Frappe's standard REST
-/// resource endpoint (`GET /api/resource/POS Profile/<name>`) using
-/// the name below.
-///
-/// TODO(Ahmed): there's no POS Profile picker in the app yet — this
-/// assumes a single profile named exactly as below exists and this
-/// mobile user has read access to it. Replace with a real profile
-/// picker (BACKLOG M-016) once there's more than one profile/warehouse
-/// in play, or once you tell me the profile name(s) you actually use.
-const String defaultPosProfileName = 'Default';
+/// straight off it. Callers fetch the full doc via Frappe's standard
+/// REST resource endpoint (`GET /api/resource/POS Profile/<name>`)
+/// using `defaultPosProfileName` below.
+class PosConfig {
+  PosConfig._();
 
-/// Same gap: checkout needs a customer. No customer picker yet either.
-const String defaultCustomerName = 'Walk-in Customer';
+  static String _posProfileName = '';
+  static String _customerName = '';
+  static String _company = '';
+  static String _warehouse = '';
+
+  static void update({
+    required String posProfileName,
+    required String customerName,
+    required String company,
+    required String warehouse,
+  }) {
+    _posProfileName = posProfileName;
+    _customerName = customerName;
+    _company = company;
+    _warehouse = warehouse;
+  }
+
+  static void clear() {
+    _posProfileName = '';
+    _customerName = '';
+    _company = '';
+    _warehouse = '';
+  }
+}
+
+String get defaultPosProfileName => PosConfig._posProfileName;
+String get defaultCustomerName => PosConfig._customerName;
+String get defaultCompany => PosConfig._company;
+String get defaultWarehouse => PosConfig._warehouse;

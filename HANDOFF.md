@@ -4,6 +4,84 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 17 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Implemented the full first-run Setup Wizard (M-300 series) per Ahmed's
+detailed spec, replacing the hard-coded `'Default'` POS Profile /
+`'Walk-in Customer'` constants that were causing
+`LinkValidationError: Could not find POS Profile: Default`.
+
+**Backend (new, in `retail` app source — needs `bench migrate` after pull):**
+- `retail/retail/doctype/retail_setup/` — new singleton doctype
+  ("Retail Setup"): company, warehouse, pos_profile, default_customer,
+  price_list, payment_methods (JSON), setup_complete flag. This is the
+  backend source-of-truth the spec asked for — not local storage.
+- `retail/retail/api/setup.py` — `get_setup_status`, `get_retail_setup`,
+  `create_company`, `create_warehouse`, `create_pos_profile`,
+  `configure_payment_methods`, `complete_setup`. Every create_* checks
+  the Retail Setup singleton first, then checks for an existing record
+  by name/filters, before creating anything — safe to retry after a
+  crash/lost connection without duplicating Companies/Warehouses/POS
+  Profiles/Mode of Payments.
+- **Important schema fix found while building this**: POS Profile
+  requires `write_off_account` and `write_off_cost_center` (verified
+  via `pos_profile.json` on erpnext's GitHub — no local ERPNext source
+  in this repo to check against), which only exist on a Company if it
+  has a Chart of Accounts. Fixed by setting
+  `create_chart_of_accounts_based_on: "Standard Template"` on Company
+  creation, then reading `company.write_off_account` /
+  `company.cost_center` back into the POS Profile. Also verified
+  Customer/Warehouse/Mode of Payment/POS Payment Method required
+  fields the same way (this app's own doctypes) rather than guessing
+  from memory — general ERPNext schema knowledge can be stale.
+
+**Flutter (`features/setup/`):**
+- `setup_models.dart`, `setup_service.dart` — thin wrapper over the
+  API above.
+- `setup_provider.dart` — `ensureSetupStatusLoaded()` caches the
+  status fetch (the router's `redirect` fires on every navigation, so
+  this avoids refetching every time) and populates `PosConfig` as a
+  side effect once setup is known complete.
+- `setup_wizard_controller.dart` + `setup_wizard_screen.dart` — 6-step
+  wizard (Welcome/Company/Warehouse/POS Profile/Payment Methods/
+  Complete), each step calling its backend function and only
+  advancing on success; errors shown inline, retry doesn't duplicate
+  anything (backend idempotency, not client-side tricks).
+- `pos_config.dart` rewritten: was `const String defaultPosProfileName
+  = 'Default'`, now a mutable holder (`PosConfig.update(...)`) set
+  once by the router right after `get_setup_status` resolves. Kept
+  the same top-level getter names (`defaultPosProfileName`,
+  `defaultCustomerName`) so Cart/Products/Shifts services barely
+  needed to change — just the one default-parameter-value spot in
+  `shift_service.dart` (Dart requires const defaults, a getter isn't
+  one).
+- `router.dart`: authenticated users now go through a setup-status
+  gate before reaching any other route — incomplete setup forces
+  `/setup`, complete setup skips it. Cache + `PosConfig` cleared on
+  logout so a different account doesn't briefly see stale config.
+- `shifts_screen.dart`'s Open Shift form now pre-selects the
+  configured Company and shows POS Profile/Warehouse read-only,
+  per the spec's acceptance criteria.
+
+**Explicitly NOT done / simplified, flagged as M-340:**
+- Nothing here has been run against a real Frappe site — no bench/
+  live-site access in this environment. The Python was written
+  against erpnext's actual current schema (verified via GitHub, not
+  guessed), but that's not the same as it actually working end to end.
+  This needs Ahmed to run the real fresh-install flow.
+- Country/currency are free-text fields in the wizard, not pickers —
+  matches the pragmatic choice already made for Products' category
+  field.
+- Payment methods are Mode of Payment records with no default account
+  mapping per company — fine for saving/submitting a Sales Invoice,
+  but full accounting reconciliation (Payment Entry) would need that
+  set up later.
+- Multiple cashiers/roles/permissions/multiple POS terminals — spec
+  explicitly said these are future scope, not MVP.
+
+---
+
 ## Session 16 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 **Trigger:** first real build attempt on Ahmed's machine (Android via

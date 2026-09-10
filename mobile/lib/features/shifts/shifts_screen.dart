@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
+import '../cart/pos_config.dart';
 import 'close_shift_screen.dart';
 import 'shift_provider.dart';
 
@@ -243,7 +244,9 @@ class _OpenShiftScreenState extends ConsumerState<_OpenShiftScreen> {
     if (mounted) setState(() {
       _companies = companies;
       _paymentMethods = methods;
-      _selectedCompany = companies.isNotEmpty ? companies.first['name']?.toString() : null;
+      _selectedCompany = companies.any((c) => c['name']?.toString() == defaultCompany)
+          ? defaultCompany
+          : (companies.isNotEmpty ? companies.first['name']?.toString() : null);
       _loading = false;
     });
   }
@@ -295,6 +298,14 @@ class _OpenShiftScreenState extends ConsumerState<_OpenShiftScreen> {
                       .toList(),
                   onChanged: (v) => setState(() => _selectedCompany = v),
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _ReadOnlyRow(label: 'POS Profile', value: defaultPosProfileName)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _ReadOnlyRow(label: 'Warehouse', value: defaultWarehouse)),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 const Text('Opening balance', style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
@@ -317,6 +328,27 @@ class _OpenShiftScreenState extends ConsumerState<_OpenShiftScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _ReadOnlyRow extends StatelessWidget {
+  const _ReadOnlyRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: _kCardBg, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 10, color: _kBody)),
+          Text(value.isEmpty ? '—' : value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _kHeading)),
+        ],
+      ),
     );
   }
 }
