@@ -129,15 +129,53 @@ def create_warehouse(warehouse_name: str, company: str):
 	return {"status": "success", "warehouse": warehouse_name_resolved, "reused": bool(existing)}
 
 
+def _ensure_leaf_customer_group() -> str:
+	"""'All Customer Groups' is the tree root (`is_group=1`) — ERPNext's
+	own `Customer.validate_customer_group()` explicitly rejects
+	assigning a group-type node to a real Customer ("Cannot select a
+	Group type Customer Group"), confirmed by reading `customer.py`
+	directly. Reuse the "Individual" leaf group most ERPNext sites
+	already have from default records; create it under the tree root
+	otherwise.
+	"""
+	if frappe.db.exists("Customer Group", "Individual"):
+		is_group = frappe.db.get_value("Customer Group", "Individual", "is_group")
+		if not is_group:
+			return "Individual"
+
+	root = frappe.db.get_value("Customer Group", {"is_group": 1, "parent_customer_group": ["in", ["", None]]}, "name")
+	root = root or "All Customer Groups"
+
+	group = frappe.get_doc({
+		"doctype": "Customer Group",
+		"customer_group_name": "Individual",
+		"parent_customer_group": root,
+		"is_group": 0,
+	})
+	group.insert(ignore_permissions=True)
+	return group.name
+
+
 def _ensure_default_customer(company: str) -> str:
-	name = "Walk-in Customer"
+	"""The default walk-in customer for POS sales. Scoped per company
+	(not a single record shared site-wide, and not tied to the app
+	user who ran the wizard) — ERPNext's Customer doctype has no native
+	"belongs to this Company only" field, so if this setup ever runs
+	for a second Company on the same site, that Company needs its own
+	distinctly-named record rather than colliding with (or silently
+	reusing) the first Company's walk-in customer.
+	"""
+	abbr = frappe.db.get_value("Company", company, "abbr")
+	name = f"Walk-in Customer - {abbr}"
+
 	if frappe.db.exists("Customer", name):
 		return name
+
 	customer = frappe.get_doc({
 		"doctype": "Customer",
 		"customer_name": name,
 		"customer_type": "Individual",
-		"customer_group": frappe.db.get_single_value("Selling Settings", "customer_group") or "All Customer Groups",
+		"customer_group": _ensure_leaf_customer_group(),
 		"territory": frappe.db.get_single_value("Selling Settings", "territory") or "All Territories",
 	})
 	customer.insert(ignore_permissions=True)

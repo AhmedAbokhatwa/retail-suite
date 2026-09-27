@@ -4,6 +4,45 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 18 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Ahmed reviewed Session 17's setup code and caught two real bugs in
+`_ensure_default_customer` before any live testing:
+
+1. The Walk-in Customer was a single record named literally
+   `"Walk-in Customer"`, checked/reused by that exact name — meaning
+   if this setup ever ran for a second Company on the same site, it
+   would either collide or get silently reused across companies. Users
+   of Retail Suite are staff/cashiers/managers working the same
+   store's data, not "customers" — and the walk-in customer belongs to
+   the Company/store, not to whichever user happened to run the
+   wizard. Fixed: named `f"Walk-in Customer - {company_abbr}"`, unique
+   per company.
+2. `customer_group` fell back to the literal string `"All Customer
+   Groups"` when Selling Settings had no default — but that's the
+   Customer Group tree's ROOT node (`is_group=1`), and confirmed by
+   reading `customer.py` directly, `Customer.validate_customer_group()`
+   explicitly throws ("Cannot select a Group type Customer Group") if
+   you try to assign a group-type node to a real Customer. This would
+   have failed the very first time Selling Settings' customer_group
+   was actually empty (checked: it defaults to empty on a fresh site,
+   so this was going to fire on essentially every real run, not an
+   edge case). Fixed with a new `_ensure_leaf_customer_group()`: reuses
+   the "Individual" leaf group most ERPNext sites already have from
+   default records, creates it under the tree root otherwise.
+
+Also confirmed (same GitHub-source-reading approach as everything else
+in this feature) that Territory has no equivalent group-type
+restriction in `customer.py`, so the existing "All Territories"
+fallback for `territory` is fine as-is — didn't touch it.
+
+**Still Blocked (M-340):** none of this has run against a real site
+yet. These were real bugs caught by review, not by testing — still
+need Ahmed to actually run the fresh-install flow.
+
+---
+
 ## Session 17 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
