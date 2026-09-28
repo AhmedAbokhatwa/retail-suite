@@ -182,16 +182,27 @@ def _ensure_default_customer(company: str) -> str:
 	return customer.name
 
 
-def _default_price_list() -> str:
-	# "Standard Selling" is created by ERPNext's own default fixtures on
-	# every fresh site — reuse it rather than creating another one.
-	if frappe.db.exists("Price List", "Standard Selling"):
+def _default_price_list(currency: str) -> str:
+	"""'Standard Selling' is created by ERPNext's own default fixtures
+	on many fresh sites — reuse it, but only if its currency actually
+	matches this Company's (Price List.currency is required, and a
+	mismatch would force currency conversion onto every POS sale via
+	this profile). Otherwise create a currency-specific one instead of
+	silently forcing the mismatch.
+	"""
+	existing_currency = frappe.db.get_value("Price List", "Standard Selling", "currency")
+	if existing_currency and existing_currency == currency:
 		return "Standard Selling"
+
+	name = "Standard Selling" if not existing_currency else f"Standard Selling - {currency}"
+	if frappe.db.exists("Price List", name):
+		return name
+
 	price_list = frappe.get_doc({
 		"doctype": "Price List",
-		"price_list_name": "Standard Selling",
+		"price_list_name": name,
 		"selling": 1,
-		"currency": frappe.db.get_default("currency") or "USD",
+		"currency": currency,
 	})
 	price_list.insert(ignore_permissions=True)
 	return price_list.name
@@ -213,9 +224,9 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 		return {"status": "success", "pos_profile": setup.pos_profile, "reused": True}
 
 	default_customer = _ensure_default_customer(company)
-	price_list = _default_price_list()
-
 	company_doc = frappe.get_doc("Company", company)
+	price_list = _default_price_list(company_doc.default_currency)
+
 	# POS Profile requires both of these (`reqd: 1` on pos_profile.json) —
 	# they only exist because create_company set up a Chart of Accounts.
 	# Company has no separate "write-off cost center" field, so the

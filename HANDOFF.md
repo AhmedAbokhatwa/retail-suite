@@ -4,6 +4,37 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 19 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Self-review pass on `setup.py` after Session 18's fixes, looking for
+the same class of bug Ahmed caught (something scoped globally/to the
+wrong owner that should be scoped to the Company). Found one:
+`_default_price_list()` used `frappe.db.get_default("currency")` (the
+site's global default) instead of the Company's actual currency, and
+would silently reuse an existing "Standard Selling" Price List even
+if its currency didn't match — Price List.currency is required
+(verified via price_list.json), and a mismatch would force currency
+conversion onto every POS sale through that profile.
+
+Fixed: `_default_price_list(currency)` now takes the Company's real
+`default_currency`, and only reuses "Standard Selling" if its
+currency actually matches; otherwise creates a currency-specific list
+(`"Standard Selling - EGP"`, etc.) — same scoping principle as the
+Walk-in Customer fix, applied consistently rather than one-off.
+
+**Where things actually stand:** the Setup Wizard's backend logic has
+now had two rounds of review (Ahmed's + this self-review) beyond the
+original build, with every ERPNext field requirement checked against
+real source rather than assumed. Everything in BACKLOG.md is
+Completed except M-220/M-230 (subscription, Blocked on Ahmed) and
+M-340 (Blocked — nothing has run against a real site yet). The
+remaining real uncertainty is entirely in that last category: does
+this actually work end to end on Ahmed's bench. That can only be
+resolved by running it, not by more code review here.
+
+---
+
 ## Session 18 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 
