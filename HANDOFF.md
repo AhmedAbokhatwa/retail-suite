@@ -4,6 +4,35 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 20 — 2026-09-05
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** Ahmed diagnosed a real auth bug from first real testing.
+
+`AuthService.isLoggedIn` only checked whether `SecureStorage` had a
+stored cookie — not whether that session was still valid on the
+server. A stale/expired cookie (Frappe restarted, session revoked,
+etc.) was read as "authenticated", so the router treated the user as
+logged in and immediately called `get_setup_status`, which came back
+403 since the session was actually dead. The user saw an
+authenticated-looking app that failed on the very first real API call.
+
+**Fixed**, exactly per Ahmed's proposed flow: `isLoggedIn` now calls
+`frappe.auth.get_logged_user` (the endpoint was already defined as
+`AppConfig.loggedUserPath` from Session 1, just never wired to
+anything) and only reports "logged in" if that returns a real
+username, not "Guest" — Frappe's own signal for an invalid session.
+Any failure to confirm (403, network error, "Guest") clears the stale
+cookie via `SecureStorage.clear()`, so the app lands cleanly on Login
+instead of limping along in a false-authenticated state that fails on
+the next real request.
+
+No architecture change needed — `auth_provider.dart`'s
+`AuthController._bootstrap()` already just calls `_authService.isLoggedIn`
+and branches on the result, so fixing the one method fixed the whole
+flow, as Ahmed correctly scoped it.
+
+---
+
 ## Session 19 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

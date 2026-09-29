@@ -65,5 +65,30 @@ class AuthService {
     await _storage.clear();
   }
 
-  Future<bool> get isLoggedIn async => (await _storage.sessionCookie) != null;
+  /// A stored cookie only means we *tried* to log in before — it says
+  /// nothing about whether that session is still valid on the server
+  /// (expired, revoked, Frappe restarted, etc.). This was the actual
+  /// bug Ahmed found: the app treated "cookie exists locally" as
+  /// "authenticated", then hit 403s on the very next real API call
+  /// once the router used that false "authenticated" status to fetch
+  /// setup status. Real check: ask Frappe who it thinks is logged in.
+  Future<bool> get isLoggedIn async {
+    final cookie = await _storage.sessionCookie;
+    if (cookie == null) return false;
+
+    try {
+      final response = await _apiClient.dio.get(AppConfig.loggedUserPath);
+      final user = response.data['message']?.toString();
+      final valid = user != null && user.isNotEmpty && user != 'Guest';
+      if (!valid) await _storage.clear();
+      return valid;
+    } catch (_) {
+      // Couldn't confirm (expired session -> 403, network error, etc.)
+      // — never treat "couldn't confirm" as "logged in". Clear the
+      // stale cookie so the app goes cleanly to Login instead of
+      // looping into more 403s on whatever screen loads next.
+      await _storage.clear();
+      return false;
+    }
+  }
 }
