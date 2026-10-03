@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'setup_models.dart';
 import 'setup_provider.dart';
 
 enum SetupStep { welcome, company, warehouse, posProfile, paymentMethods, complete }
@@ -45,15 +46,44 @@ class SetupWizardState {
   }
 }
 
-/// Drives the Setup Wizard (BACKLOG M-300 series). Each step's backend
-/// call is idempotent (see setup.py), so retrying a failed step never
-/// creates a duplicate Company/Warehouse/POS Profile.
+/// Drives the Setup Wizard, one Company at a time (BACKLOG M-300
+/// series). Two entry points:
+/// - [start] — brand new store, no Company yet (the
+///   `CompanyFlowStatus.needsFirstCompany` / "Add Store" case).
+/// - [resumeFor] — a Company already exists but didn't finish setup
+///   (`CompanyFlowStatus.needsSetupResume`) — jumps to whichever step
+///   comes after whatever's already saved, instead of starting over.
+///
+/// Each step's backend call is idempotent (see setup.py), so retrying
+/// a failed step never creates a duplicate Warehouse/POS Profile.
 class SetupWizardController extends StateNotifier<SetupWizardState> {
   SetupWizardController(this._ref) : super(const SetupWizardState());
 
   final Ref _ref;
 
-  void start() => state = state.copyWith(step: SetupStep.company);
+  void start() => state = const SetupWizardState(step: SetupStep.company);
+
+  /// Loads whatever this Company already has saved and resumes right
+  /// after it, rather than re-asking for things already answered.
+  Future<void> resumeFor(String company) async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final status = await _ref.read(setupServiceProvider).getStatus(company);
+      final nextStep = status.posProfileOrNull != null
+          ? SetupStep.paymentMethods
+          : status.warehouseOrNull != null
+              ? SetupStep.posProfile
+              : SetupStep.warehouse;
+      state = SetupWizardState(
+        step: nextStep,
+        company: status.company,
+        warehouse: status.warehouse,
+        posProfile: status.posProfile,
+      );
+    } catch (e) {
+      state = state.copyWith(loading: false, error: _friendly(e));
+    }
+  }
 
   Future<void> submitCompany({
     required String storeName,
@@ -126,10 +156,11 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
       await _ref.read(setupServiceProvider).configurePaymentMethods(
             posProfile: state.posProfile!,
             methods: state.selectedPaymentMethods.toList(),
+            company: state.company!,
           );
-      await _ref.read(setupServiceProvider).completeSetup();
-      final freshStatus = await _ref.read(setupServiceProvider).getStatus();
-      updateSetupStatusCache(_ref, freshStatus);
+      await _ref.read(setupServiceProvider).completeSetup(state.company!);
+      final freshStatus = await _ref.read(setupServiceProvider).getStatus(state.company!);
+      _ref.read(companyFlowControllerProvider.notifier).completeSetupFor(state.company!, freshStatus);
       state = state.copyWith(loading: false, step: SetupStep.complete);
     } catch (e) {
       state = state.copyWith(loading: false, error: _friendly(e));
@@ -141,3 +172,8 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
 
 final setupWizardControllerProvider =
     StateNotifierProvider<SetupWizardController, SetupWizardState>((ref) => SetupWizardController(ref));
+
+extension on SetupConfig {
+  String? get warehouseOrNull => warehouse?.isNotEmpty == true ? warehouse : null;
+  String? get posProfileOrNull => posProfile?.isNotEmpty == true ? posProfile : null;
+}

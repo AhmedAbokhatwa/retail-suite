@@ -4,6 +4,91 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 21 — 2026-09-06
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+
+Ahmed laid out a real architectural gap: the app only had Login, with
+no way for a brand-new business owner to create an account, and no
+concept of a User owning/accessing multiple Companies (vs. "Company"
+and "Customer" being conflated, which was also the root of the
+Walk-in Customer issue from Session 18). Confirmed the shared-site
+model via a clarifying question before touching code (M-350 series):
+**one Frappe site hosts every Retail Suite customer** — not one site
+per customer — so Company-level data isolation on that shared site is
+now a real, critical concern, not a hypothetical.
+
+**Backend — architecture shift:**
+- `retail_setup.json`: `issingle` 1 → 0, added `autoname: field:company`.
+  Was a site-wide singleton; is now one row per Company. Every
+  function in `setup.py` that used to read `frappe.get_single("Retail
+  Setup")` now takes an explicit `company` param and fetches/creates
+  that Company's row.
+- Isolation between Companies is Frappe's own **User Permission**
+  mechanism on the Company doctype — not a custom table. Verified via
+  `permissions.py` and `has_user_permission()` directly (no obvious
+  role-based bypass found there), and chose to grant new accounts
+  Sales Manager/Stock Manager/Purchase Manager, deliberately
+  **excluding System Manager/Administrator** (those have broader
+  visibility in ERPNext that's harder to fully trust with User
+  Permission scoping without a live test). Flagged prominently as
+  **M-354, still unverified against a real site** — this needs an
+  explicit two-account test before any real second customer is
+  onboarded.
+- New `retail/retail/api/account.py`: `create_account` (new Frappe
+  User, password policy enforced normally, not bypassed),
+  `get_my_companies` (queries User Permission for the current user),
+  `invite_user_to_company`. **Caught and fixed a real hole in my own
+  first draft before it ever ran**: `invite_user_to_company` had no
+  check that the *caller* actually belongs to the company they're
+  inviting someone into — any authenticated user could have granted
+  anyone access to any Company on the shared site just by knowing its
+  name. Fixed with an explicit `User Permission` existence check on
+  the caller first.
+- `create_company` now also calls
+  `frappe.permissions.add_user_permission("Company", ..., frappe.session.user)`
+  right after creating/resolving the Company, so the creator gets
+  access to their own store without a separate invite step.
+- POS Profile names are `autoname: Prompt` (global, not scoped) —
+  since two unrelated Companies on this shared site could both want a
+  "Main POS", `create_pos_profile` now scopes the name
+  (`"{pos_name} - {company_abbr}"`) if the plain name is already taken.
+
+**Flutter — new `features/account/`:**
+- `LandingScreen` (Get Started / Log in) is now the first thing an
+  unauthenticated user sees — replaces going straight to Login.
+- `CreateAccountScreen`: calls `account.create_account`, then reuses
+  the existing, already-working `AuthController.login()` with the
+  same credentials rather than inventing a second way to establish a
+  session.
+- `CompanyPickerScreen`: shown when an account has more than one
+  Company; "Add Store" starts a fresh wizard for one more.
+- `CompanyFlowController` (`setup_provider.dart`, replacing the old
+  single-site-status cache entirely): after login, decides
+  needsFirstCompany / needsPicker / needsSetupResume / ready. Also
+  owns `PosConfig` population now (was the router's job before) —
+  happens whenever a Company with complete setup becomes the active
+  one: on login, on picking a store, on finishing the wizard, or on
+  "Switch Store".
+- `SetupWizardController` gained `resumeFor(company)`: fetches that
+  company's saved progress and jumps to the right step instead of
+  re-asking already-answered questions — a real instance of the
+  idempotency/resumability the original spec asked for, now exercised
+  for real instead of just "retrying the same step is safe".
+- `router.dart` rewritten around `CompanyFlowController` instead of a
+  boolean "setup complete" flag; added `/landing`, `/create-account`,
+  `/company-picker` routes.
+- `settings_screen.dart`: added **"Switch Store"**, explicitly
+  separate from **"Log Out"** — per Ahmed's direction, leaving one
+  Company's context is never the same action as ending the Account's
+  session.
+
+**Still Blocked:** M-340 (whole wizard, not run against a real site)
+and the new M-354 (cross-company data isolation, not verified either)
+are the two things that matter most right now — everything else in
+this session is code-complete but unexercised.
+
+---
+
 ## Session 20 — 2026-09-05
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 **Trigger:** Ahmed diagnosed a real auth bug from first real testing.

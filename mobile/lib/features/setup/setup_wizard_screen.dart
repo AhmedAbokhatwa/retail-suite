@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'setup_provider.dart';
 import 'setup_wizard_controller.dart';
 
 // BACKLOG M-300 series. No Figma design — built in the app's
@@ -13,11 +14,31 @@ const _kGreen = Color(0xFF006948);
 const _kHeading = Color(0xFF141B2B);
 const _kBody = Color(0xFF3D4A42);
 
-class SetupWizardScreen extends ConsumerWidget {
+class SetupWizardScreen extends ConsumerStatefulWidget {
   const SetupWizardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SetupWizardScreen> createState() => _SetupWizardScreenState();
+}
+
+class _SetupWizardScreenState extends ConsumerState<SetupWizardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Resume rather than re-asking already-answered questions, when
+    // this Company's setup was started but not finished (BACKLOG
+    // M-300). Scheduled for after the first frame since it reads
+    // providers and may trigger a rebuild.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final flowState = ref.read(companyFlowControllerProvider);
+      if (flowState.status == CompanyFlowStatus.needsSetupResume && flowState.currentCompany != null) {
+        ref.read(setupWizardControllerProvider.notifier).resumeFor(flowState.currentCompany!);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final step = ref.watch(setupWizardControllerProvider.select((s) => s.step));
 
     return Scaffold(

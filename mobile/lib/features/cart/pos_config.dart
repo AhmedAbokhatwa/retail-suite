@@ -1,12 +1,16 @@
-/// POS-specific config, resolved from the real "Retail Setup"
-/// singleton created by the mobile app's Setup Wizard (BACKLOG
-/// M-300 series) — NOT hardcoded. `PosConfig.update()` is called
-/// exactly once, by the router's redirect logic, right after it
-/// fetches `get_setup_status` to decide whether to send the user to
-/// the wizard or the Dashboard. By the time any screen that reads
-/// these values is reachable, setup is guaranteed complete (the
-/// router blocks navigation past `/setup` otherwise), so these are
-/// safe to read as non-null there.
+/// POS-specific config for whichever Company is currently selected,
+/// resolved from that Company's "Retail Setup" row (BACKLOG M-300
+/// series) — NOT hardcoded. One Account can own/access several
+/// Companies (Ahmed's direction, 2026-09-06), so this holds the
+/// CURRENT one, not a single site-wide value. `PosConfig.update()` is
+/// called by `CompanyFlowController` (`features/setup/setup_provider.dart`)
+/// whenever a Company with complete setup becomes the active one —
+/// on login, on picking a store, on finishing the wizard, or on
+/// switching stores. By the time any screen that reads these values
+/// is reachable, the router guarantees a complete, selected Company,
+/// so these are safe to read as non-null there. `PosConfig.clear()`
+/// is called on logout and on "Switch Store" (before the new
+/// selection resolves), so a stale value is never read in between.
 ///
 /// `retail.retail.api.posapp.get_items` needs the *full* POS Profile
 /// document (not just its name) — server-side it reads settings like

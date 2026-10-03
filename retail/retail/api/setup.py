@@ -1,15 +1,26 @@
-"""Retail Suite first-run Setup Wizard API.
+"""Retail Suite Setup Wizard API — one Company's onboarding at a time.
 
 Backs the mobile app's onboarding flow (Company -> Warehouse -> POS
-Profile -> Payment Methods -> Dashboard). Persists progress in the
-"Retail Setup" singleton (retail/retail/doctype/retail_setup/) so the
-backend is the source of truth, not the app's local storage — a
-reinstall or a different device sees the same state via
-`get_setup_status`.
+Profile -> Payment Methods -> Dashboard). Persists progress in a
+"Retail Setup" row per Company (retail/retail/doctype/retail_setup/,
+autoname: field:company) so the backend is the source of truth, not
+the app's local storage — a reinstall or a different device sees the
+same state via `get_setup_status(company)`.
+
+This site is SHARED across all Retail Suite customers (Ahmed's
+direction, 2026-09-06) — many unrelated businesses' Companies live on
+one Frappe instance. A Frappe User (= one "Account") can own/access
+several Companies; which ones is governed by Frappe's own User
+Permission mechanism on the Company doctype (see account.py's
+`get_my_companies`), not a custom table — every doctype with a
+`company` Link field (Warehouse, POS Profile, Sales Invoice, Purchase
+Invoice, Retail Setup itself, ...) is automatically scoped by that
+same User Permission, which is exactly the isolation a shared site
+needs between customers.
 
 Every create_* function is idempotent: safe to call again after a
 crash/retry without creating duplicate Companies/Warehouses/POS
-Profiles/Mode of Payments. Each checks the Retail Setup singleton
+Profiles/Mode of Payments. Each checks that Company's Retail Setup row
 first, then falls back to checking for an existing record by name/
 filters before creating anything new.
 """
@@ -20,16 +31,18 @@ import frappe
 from frappe import _
 
 
-def _setup_doc():
-	return frappe.get_single("Retail Setup")
-
-
-@frappe.whitelist()
-def get_setup_status():
-	"""Single call the app makes right after login to decide: show the
-	Setup Wizard, or go straight to the Dashboard.
+def _setup_doc(company: str):
+	"""Fetch-or-new the Retail Setup row for this specific Company —
+	NOT a singleton anymore (see this module's docstring for why).
 	"""
-	setup = _setup_doc()
+	if frappe.db.exists("Retail Setup", company):
+		return frappe.get_doc("Retail Setup", company)
+	doc = frappe.new_doc("Retail Setup")
+	doc.company = company
+	return doc
+
+
+def _to_status(setup) -> dict:
 	return {
 		"setup_complete": bool(setup.setup_complete),
 		"company": setup.company,
@@ -42,13 +55,24 @@ def get_setup_status():
 
 
 @frappe.whitelist()
-def get_retail_setup():
+def get_setup_status(company: str):
+	"""The app calls this for a specific Company — after login it
+	fetches the account's companies (account.get_my_companies) and, for
+	whichever one is the current context, checks this to decide: show
+	the Setup Wizard (resuming wherever it left off), or go straight to
+	the Dashboard for that Company.
+	"""
+	return _to_status(_setup_doc(company))
+
+
+@frappe.whitelist()
+def get_retail_setup(company: str):
 	"""Same data as get_setup_status — kept as a separate name because
 	the mobile app also calls this later (e.g. Open Shift) once setup
 	is already complete, where "status" reads oddly. Both just proxy
-	the same singleton.
+	the same per-Company row.
 	"""
-	return get_setup_status()
+	return get_setup_status(company)
 
 
 def _unique_abbr(company_name: str) -> str:
@@ -66,15 +90,21 @@ def _unique_abbr(company_name: str) -> str:
 
 @frappe.whitelist()
 def create_company(store_name: str, company_name: str, country: str, currency: str):
-	"""Step 1 of the wizard. Idempotent: reuses the Retail Setup's
-	existing company, or an existing Company with the same name, rather
-	than creating a duplicate on retry.
-	"""
-	setup = _setup_doc()
-	if setup.company and frappe.db.exists("Company", setup.company):
-		return {"status": "success", "company": setup.company, "reused": True}
+	"""Step 1 of the wizard — creates a NEW Company for the current
+	account (a user can run this multiple times, once per store they
+	own; see account.py's "Add Store" flow). Grants the creating user a
+	User Permission on the new Company immediately, so they can see/use
+	it without a separate invite step for their own store.
 
+	Idempotent within a single attempt: if a Company with this exact
+	name already exists AND the current user already has permission on
+	it, reuses it rather than erroring (covers "retry after the insert
+	succeeded but the response was lost").
+	"""
 	existing = frappe.db.exists("Company", {"company_name": company_name})
+	if existing and frappe.db.exists("User Permission", {"user": frappe.session.user, "allow": "Company", "for_value": existing}):
+		return {"status": "success", "company": existing, "reused": True}
+
 	if existing:
 		company_name_resolved = existing
 	else:
@@ -91,9 +121,12 @@ def create_company(store_name: str, company_name: str, country: str, currency: s
 			"create_chart_of_accounts_based_on": "Standard Template",
 			"chart_of_accounts": "Standard",
 		})
-		company.insert()
+		company.insert(ignore_permissions=True)
 		company_name_resolved = company.name
 
+	frappe.permissions.add_user_permission("Company", company_name_resolved, frappe.session.user)
+
+	setup = _setup_doc(company_name_resolved)
 	setup.company = company_name_resolved
 	setup.save(ignore_permissions=True)
 
@@ -107,7 +140,7 @@ def create_warehouse(warehouse_name: str, company: str):
 	actual doc name, so we match on the warehouse_name field, not the
 	full autoname).
 	"""
-	setup = _setup_doc()
+	setup = _setup_doc(company)
 	if setup.warehouse and frappe.db.exists("Warehouse", setup.warehouse):
 		return {"status": "success", "warehouse": setup.warehouse, "reused": True}
 
@@ -120,7 +153,7 @@ def create_warehouse(warehouse_name: str, company: str):
 			"warehouse_name": warehouse_name,
 			"company": company,
 		})
-		warehouse.insert()
+		warehouse.insert(ignore_permissions=True)
 		warehouse_name_resolved = warehouse.name
 
 	setup.warehouse = warehouse_name_resolved
@@ -136,7 +169,9 @@ def _ensure_leaf_customer_group() -> str:
 	Group type Customer Group"), confirmed by reading `customer.py`
 	directly. Reuse the "Individual" leaf group most ERPNext sites
 	already have from default records; create it under the tree root
-	otherwise.
+	otherwise. Not company-scoped — Customer Group is a shared
+	site-wide tree in ERPNext, same as Territory; nothing about it
+	identifies a Company.
 	"""
 	if frappe.db.exists("Customer Group", "Individual"):
 		is_group = frappe.db.get_value("Customer Group", "Individual", "is_group")
@@ -157,13 +192,12 @@ def _ensure_leaf_customer_group() -> str:
 
 
 def _ensure_default_customer(company: str) -> str:
-	"""The default walk-in customer for POS sales. Scoped per company
-	(not a single record shared site-wide, and not tied to the app
-	user who ran the wizard) — ERPNext's Customer doctype has no native
-	"belongs to this Company only" field, so if this setup ever runs
-	for a second Company on the same site, that Company needs its own
-	distinctly-named record rather than colliding with (or silently
-	reusing) the first Company's walk-in customer.
+	"""The default walk-in customer for this Company's POS sales.
+	Scoped per company (not a single record shared site-wide, and not
+	tied to the app user who ran the wizard) — ERPNext's Customer
+	doctype has no native "belongs to this Company only" field, so
+	each Company on this shared site needs its own distinctly-named
+	record rather than colliding with another Company's.
 	"""
 	abbr = frappe.db.get_value("Company", company, "abbr")
 	name = f"Walk-in Customer - {abbr}"
@@ -184,11 +218,14 @@ def _ensure_default_customer(company: str) -> str:
 
 def _default_price_list(currency: str) -> str:
 	"""'Standard Selling' is created by ERPNext's own default fixtures
-	on many fresh sites — reuse it, but only if its currency actually
-	matches this Company's (Price List.currency is required, and a
-	mismatch would force currency conversion onto every POS sale via
-	this profile). Otherwise create a currency-specific one instead of
-	silently forcing the mismatch.
+	on many fresh sites and is shared/site-wide (Price List has no
+	Company field at all in ERPNext) — reuse it across Companies, but
+	only if its currency actually matches this Company's (Price
+	List.currency is required, and a mismatch would force currency
+	conversion onto every POS sale via this profile). Otherwise create
+	a currency-specific one instead of silently forcing the mismatch —
+	which then gets reused by any other Company on this site with that
+	same currency.
 	"""
 	existing_currency = frappe.db.get_value("Price List", "Standard Selling", "currency")
 	if existing_currency and existing_currency == currency:
@@ -210,16 +247,17 @@ def _default_price_list(currency: str) -> str:
 
 @frappe.whitelist()
 def create_pos_profile(pos_name: str, company: str, warehouse: str):
-	"""Step 3. Idempotent: reuses the Retail Setup's existing POS
-	Profile, or an existing one with the same name, on retry.
+	"""Step 3. Idempotent: reuses this Company's existing POS Profile,
+	or an existing one with the same name, on retry.
 
 	This is the record that removes the hard-coded 'Default' POS
 	Profile dependency the mobile app used to have — every screen that
-	calls `posapp.get_items` / creates invoices now reads
-	`pos_profile` from Retail Setup instead (see `pos_config.dart` on
-	the Flutter side).
+	calls `posapp.get_items` / creates invoices now reads whichever
+	`pos_profile` belongs to the CURRENT Company context instead
+	(see `pos_config.dart` / account.py's `get_my_companies` on the
+	Flutter side for how "current company" is tracked).
 	"""
-	setup = _setup_doc()
+	setup = _setup_doc(company)
 	if setup.pos_profile and frappe.db.exists("POS Profile", setup.pos_profile):
 		return {"status": "success", "pos_profile": setup.pos_profile, "reused": True}
 
@@ -240,13 +278,18 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 			"Accounts wasn't created — check the Company record."
 		).format(company))
 
-	existing = frappe.db.exists("POS Profile", pos_name)
+	# POS Profile names are global (autoname: Prompt) — two different
+	# Companies on this shared site could both want a "Main POS". Scope
+	# it so they don't collide.
+	scoped_pos_name = pos_name if not frappe.db.exists("POS Profile", pos_name) else f"{pos_name} - {company_doc.abbr}"
+
+	existing = frappe.db.exists("POS Profile", scoped_pos_name)
 	if existing:
 		pos_profile_name = existing
 	else:
 		profile = frappe.get_doc({
 			"doctype": "POS Profile",
-			"name": pos_name,
+			"name": scoped_pos_name,
 			"company": company,
 			"warehouse": warehouse,
 			"currency": company_doc.default_currency,
@@ -276,9 +319,12 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 def _ensure_mode_of_payment(name: str) -> str:
 	if frappe.db.exists("Mode of Payment", name):
 		return name
-	# Deliberately minimal: no default account mapping per company here.
-	# That's needed for Payment Entry / full accounting reconciliation
-	# later, but isn't required to save/submit a Sales Invoice with this
+	# Mode of Payment is shared/site-wide (no Company field) — reused
+	# across every Company on this site that picks "Cash"/"Card", same
+	# as the Price List and Customer Group helpers above. Deliberately
+	# minimal: no default account mapping per company here. That's
+	# needed for Payment Entry / full accounting reconciliation later,
+	# but isn't required to save/submit a Sales Invoice with this
 	# payment method for the MVP. Flagged in BACKLOG as a follow-up.
 	mop = frappe.get_doc({
 		"doctype": "Mode of Payment",
@@ -290,7 +336,7 @@ def _ensure_mode_of_payment(name: str) -> str:
 
 
 @frappe.whitelist()
-def configure_payment_methods(pos_profile: str, methods):
+def configure_payment_methods(pos_profile: str, methods, company: str):
 	"""Step 4. `methods` is a JSON list of Mode of Payment names, e.g.
 	["Cash", "Card"]. Idempotent: reuses existing Mode of Payment
 	records, and only adds rows to the POS Profile's payments table for
@@ -312,7 +358,7 @@ def configure_payment_methods(pos_profile: str, methods):
 
 	profile.save(ignore_permissions=True)
 
-	setup = _setup_doc()
+	setup = _setup_doc(company)
 	setup.payment_methods = json.dumps(sorted(existing_methods | set(methods)))
 	setup.save(ignore_permissions=True)
 
@@ -320,15 +366,15 @@ def configure_payment_methods(pos_profile: str, methods):
 
 
 @frappe.whitelist()
-def complete_setup():
-	"""Step 5 — marks the wizard done. The app should have already
-	called create_company/create_warehouse/create_pos_profile/
+def complete_setup(company: str):
+	"""Step 5 — marks this Company's wizard done. The app should have
+	already called create_company/create_warehouse/create_pos_profile/
 	configure_payment_methods successfully before this; it's a
 	deliberate separate step so a crash between those and "done" still
 	resumes into the wizard (setup_complete stays 0) rather than
 	silently treating a half-finished setup as complete.
 	"""
-	setup = _setup_doc()
+	setup = _setup_doc(company)
 	if not (setup.company and setup.warehouse and setup.pos_profile):
 		frappe.throw(_("Complete Company, Warehouse, and POS Profile setup first."))
 

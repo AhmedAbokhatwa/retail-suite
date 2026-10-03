@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/bottom_nav.dart';
 import '../auth/auth_provider.dart';
+import '../setup/setup_provider.dart';
 import '../subscription/payment_method_sheet.dart';
 import '../subscription/subscription_state.dart';
 
@@ -111,9 +113,19 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 TextButton(
+                  onPressed: () {
+                    ref.read(companyFlowControllerProvider.notifier).switchStore();
+                    context.go('/company-picker');
+                  },
+                  child: const Text(
+                    'Switch Store',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _kGreen),
+                  ),
+                ),
+                TextButton(
                   onPressed: () => ref.read(authControllerProvider.notifier).logout(),
                   child: const Text(
-                    'Log Out Cashier Session',
+                    'Log Out',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFBA1A1A)),
                   ),
                 ),

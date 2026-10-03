@@ -3,19 +3,23 @@ import 'dart:convert';
 import '../../core/api/api_client.dart';
 import 'setup_models.dart';
 
-/// Wraps `retail.retail.api.setup` — the first-run Setup Wizard's
-/// backend, with a "Retail Setup" singleton doc as the source of
-/// truth (not local storage; a reinstall/new device sees the same
-/// state). See that Python module's docstring for the idempotency
-/// guarantees each create_* call makes.
+/// Wraps `retail.retail.api.setup` — the Setup Wizard's backend, one
+/// Company at a time. "Retail Setup" is a row per Company now (used
+/// to be a site-wide singleton, before the shared-site multi-company
+/// model — see HANDOFF.md), so every call here takes a `company`.
+/// See that Python module's docstring for the idempotency guarantees
+/// each create_* call makes.
 class SetupService {
   SetupService(this._apiClient);
 
   final ApiClient _apiClient;
   static const _module = 'retail.retail.api.setup';
 
-  Future<SetupConfig> getStatus() async {
-    final response = await _apiClient.dio.get('/api/method/$_module.get_setup_status');
+  Future<SetupConfig> getStatus(String company) async {
+    final response = await _apiClient.dio.get(
+      '/api/method/$_module.get_setup_status',
+      queryParameters: {'company': company},
+    );
     return SetupConfig.fromJson(Map<String, dynamic>.from(response.data['message'] as Map));
   }
 
@@ -57,16 +61,23 @@ class SetupService {
     return Map<String, dynamic>.from(response.data['message'] as Map);
   }
 
-  Future<List<String>> configurePaymentMethods({required String posProfile, required List<String> methods}) async {
+  Future<List<String>> configurePaymentMethods({
+    required String posProfile,
+    required List<String> methods,
+    required String company,
+  }) async {
     final response = await _apiClient.dio.post(
       '/api/method/$_module.configure_payment_methods',
-      data: {'pos_profile': posProfile, 'methods': jsonEncode(methods)},
+      data: {'pos_profile': posProfile, 'methods': jsonEncode(methods), 'company': company},
     );
     final result = response.data['message']['payment_methods'] as List;
     return result.map((e) => e.toString()).toList();
   }
 
-  Future<void> completeSetup() async {
-    await _apiClient.dio.post('/api/method/$_module.complete_setup');
+  Future<void> completeSetup(String company) async {
+    await _apiClient.dio.post(
+      '/api/method/$_module.complete_setup',
+      data: {'company': company},
+    );
   }
 }
