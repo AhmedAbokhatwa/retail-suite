@@ -262,9 +262,7 @@ class _PosProfileStepState extends ConsumerState<_PosProfileStep> {
       continueLabel: 'Continue',
       onContinue: () {
         if (_posNameController.text.trim().isEmpty) return;
-        ref.read(setupWizardControllerProvider.notifier).submitPosProfile(
-              posName: _posNameController.text.trim(),
-            );
+        ref.read(setupWizardControllerProvider.notifier).setPendingPosName(_posNameController.text.trim());
       },
       children: [
         TextField(controller: _posNameController, decoration: const InputDecoration(labelText: 'POS name', border: OutlineInputBorder())),
@@ -280,7 +278,10 @@ class _PosProfileStepState extends ConsumerState<_PosProfileStep> {
 class _PaymentMethodsStep extends ConsumerWidget {
   const _PaymentMethodsStep();
 
-  static const _available = ['Cash', 'Card'];
+  // Retail-friendly names only — no "Mode of Payment" anywhere in the
+  // UI. The backend (setup.py's create_pos_profile) translates these
+  // into whatever ERPNext records are needed.
+  static const _available = ['Cash', 'Card', 'Bank Transfer'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -288,8 +289,8 @@ class _PaymentMethodsStep extends ConsumerWidget {
     final controller = ref.read(setupWizardControllerProvider.notifier);
 
     return _StepScaffold(
-      title: 'Payment methods',
-      subtitle: 'Choose how customers can pay. You can change this later in Settings.',
+      title: 'How do your customers pay?',
+      subtitle: 'Pick as many as you take — you can change this later in Settings.',
       loading: wizardState.loading,
       error: wizardState.error,
       continueLabel: 'Finish Setup',

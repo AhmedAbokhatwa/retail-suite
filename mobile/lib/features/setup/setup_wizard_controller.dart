@@ -12,8 +12,12 @@ class SetupWizardState {
     this.error,
     this.company,
     this.warehouse,
+    this.pendingPosName,
     this.posProfile,
-    this.selectedPaymentMethods = const {'Cash'},
+    // Cash and Card on by default, Bank Transfer off — per Ahmed's
+    // spec (2026-09-06): "How do your customers pay?" should feel
+    // like a retail choice, not an empty form to fill in.
+    this.selectedPaymentMethods = const {'Cash', 'Card'},
   });
 
   final SetupStep step;
@@ -21,6 +25,12 @@ class SetupWizardState {
   final String? error;
   final String? company;
   final String? warehouse;
+  // Held here between the POS step (collects the name) and the
+  // Payment Methods step (actually submits both together) — POS
+  // Profile's own backend validation rejects being created with an
+  // empty payments table, so there's no "create POS, add payments
+  // after" step boundary anymore.
+  final String? pendingPosName;
   final String? posProfile;
   final Set<String> selectedPaymentMethods;
 
@@ -31,6 +41,7 @@ class SetupWizardState {
     bool clearError = false,
     String? company,
     String? warehouse,
+    String? pendingPosName,
     String? posProfile,
     Set<String>? selectedPaymentMethods,
   }) {
@@ -40,19 +51,18 @@ class SetupWizardState {
       error: clearError ? null : (error ?? this.error),
       company: company ?? this.company,
       warehouse: warehouse ?? this.warehouse,
+      pendingPosName: pendingPosName ?? this.pendingPosName,
       posProfile: posProfile ?? this.posProfile,
       selectedPaymentMethods: selectedPaymentMethods ?? this.selectedPaymentMethods,
     );
   }
 }
 
-/// Drives the Setup Wizard, one Company at a time (BACKLOG M-300
-/// series). Two entry points:
-/// - [start] — brand new store, no Company yet (the
-///   `CompanyFlowStatus.needsFirstCompany` / "Add Store" case).
-/// - [resumeFor] — a Company already exists but didn't finish setup
-///   (`CompanyFlowStatus.needsSetupResume`) — jumps to whichever step
-///   comes after whatever's already saved, instead of starting over.
+/// Drives the Setup Wizard, one Company at a time (BACKLOG M-300/
+/// M-370 series). Two entry points:
+/// - [start] — brand new store, no Company yet.
+/// - [resumeFor] — a Company already exists but didn't finish setup —
+///   jumps to whichever step comes after whatever's already saved.
 ///
 /// Each step's backend call is idempotent (see setup.py), so retrying
 /// a failed step never creates a duplicate Warehouse/POS Profile.
@@ -64,22 +74,30 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
   void start() => state = const SetupWizardState(step: SetupStep.company);
 
   /// Loads whatever this Company already has saved and resumes right
-  /// after it, rather than re-asking for things already answered.
+  /// after it. If a POS Profile already exists, payment methods were
+  /// necessarily already attached when it was created (the backend
+  /// call that creates one always includes them now) — so there's
+  /// nothing left to ask, just finalize.
   Future<void> resumeFor(String company) async {
     state = state.copyWith(loading: true, clearError: true);
     try {
       final status = await _ref.read(setupServiceProvider).getStatus(company);
-      final nextStep = status.posProfileOrNull != null
-          ? SetupStep.paymentMethods
-          : status.warehouseOrNull != null
-              ? SetupStep.posProfile
-              : SetupStep.warehouse;
-      state = SetupWizardState(
-        step: nextStep,
-        company: status.company,
-        warehouse: status.warehouse,
-        posProfile: status.posProfile,
-      );
+
+      if (status.posProfileOrNull != null) {
+        await _ref.read(setupServiceProvider).completeSetup(company);
+        final fresh = await _ref.read(setupServiceProvider).getStatus(company);
+        _ref.read(companyFlowControllerProvider.notifier).completeSetupFor(company, fresh);
+        state = SetupWizardState(
+          step: SetupStep.complete,
+          company: company,
+          warehouse: status.warehouse,
+          posProfile: status.posProfile,
+        );
+        return;
+      }
+
+      final nextStep = status.warehouseOrNull != null ? SetupStep.posProfile : SetupStep.warehouse;
+      state = SetupWizardState(step: nextStep, company: status.company, warehouse: status.warehouse);
     } catch (e) {
       state = state.copyWith(loading: false, error: _friendly(e));
     }
@@ -118,22 +136,10 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
     }
   }
 
-  Future<void> submitPosProfile({required String posName}) async {
-    state = state.copyWith(loading: true, clearError: true);
-    try {
-      final result = await _ref.read(setupServiceProvider).createPosProfile(
-            posName: posName,
-            company: state.company!,
-            warehouse: state.warehouse!,
-          );
-      state = state.copyWith(
-        loading: false,
-        posProfile: result['pos_profile']?.toString(),
-        step: SetupStep.paymentMethods,
-      );
-    } catch (e) {
-      state = state.copyWith(loading: false, error: _friendly(e));
-    }
+  /// No backend call here anymore — just holds the name until Payment
+  /// Methods is answered too, then both are sent together.
+  void setPendingPosName(String posName) {
+    state = state.copyWith(pendingPosName: posName, step: SetupStep.paymentMethods, clearError: true);
   }
 
   void togglePaymentMethod(String method) {
@@ -146,6 +152,8 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
     state = state.copyWith(selectedPaymentMethods: updated);
   }
 
+  /// Creates the POS Profile AND attaches the chosen payment methods
+  /// in one backend call (`create_pos_profile`), then finalizes setup.
   Future<void> submitPaymentMethods() async {
     if (state.selectedPaymentMethods.isEmpty) {
       state = state.copyWith(error: 'Pick at least one payment method');
@@ -153,15 +161,19 @@ class SetupWizardController extends StateNotifier<SetupWizardState> {
     }
     state = state.copyWith(loading: true, clearError: true);
     try {
-      await _ref.read(setupServiceProvider).configurePaymentMethods(
-            posProfile: state.posProfile!,
-            methods: state.selectedPaymentMethods.toList(),
+      final result = await _ref.read(setupServiceProvider).createPosProfile(
+            posName: state.pendingPosName!,
             company: state.company!,
+            warehouse: state.warehouse!,
+            paymentMethods: state.selectedPaymentMethods.toList(),
           );
+      final posProfile = result['pos_profile']?.toString();
+
       await _ref.read(setupServiceProvider).completeSetup(state.company!);
       final freshStatus = await _ref.read(setupServiceProvider).getStatus(state.company!);
       _ref.read(companyFlowControllerProvider.notifier).completeSetupFor(state.company!, freshStatus);
-      state = state.copyWith(loading: false, step: SetupStep.complete);
+
+      state = state.copyWith(loading: false, posProfile: posProfile, step: SetupStep.complete);
     } catch (e) {
       state = state.copyWith(loading: false, error: _friendly(e));
     }

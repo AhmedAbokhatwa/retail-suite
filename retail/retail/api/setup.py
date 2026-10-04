@@ -245,10 +245,75 @@ def _default_price_list(currency: str) -> str:
 	return price_list.name
 
 
+# Retail-friendly names shown to the user -> the ERPNext "type" used
+# when a Mode of Payment doesn't exist yet and has to be created.
+_PAYMENT_METHOD_TYPES = {
+	"Cash": "Cash",
+	"Card": "Bank",
+	"Bank Transfer": "Bank",
+}
+
+
+def _ensure_mode_of_payment(name: str, company: str) -> str:
+	"""Finds-or-creates the Mode of Payment, AND makes sure it has a
+	default account for THIS company specifically (the `accounts`
+	child table, `Mode of Payment Account`: company + default_account —
+	confirmed via mode_of_payment.json / mode_of_payment_account.json
+	on erpnext's GitHub, not guessed). Mode of Payment itself is
+	shared/site-wide (no Company field on the parent doc), but the
+	account mapping is legitimately per-company, so every Company that
+	picks "Cash" gets its own row in that child table pointing at ITS
+	OWN cash account — never at another Company's.
+
+	Best-effort on the account mapping: if no matching account is
+	found (e.g. an unusual Chart of Accounts naming), the Mode of
+	Payment is still created/reused without it — `default_account` is
+	optional (`reqd: 0`), so this never blocks Setup from completing,
+	but it does mean payment reconciliation (Payment Entry) for that
+	method won't be fully wired for this company until someone sets
+	the account manually.
+	"""
+	if frappe.db.exists("Mode of Payment", name):
+		mop = frappe.get_doc("Mode of Payment", name)
+	else:
+		mop = frappe.get_doc({
+			"doctype": "Mode of Payment",
+			"mode_of_payment": name,
+			"type": _PAYMENT_METHOD_TYPES.get(name, "General"),
+		})
+		mop.insert(ignore_permissions=True)
+
+	already_mapped = any(row.company == company for row in mop.accounts)
+	if not already_mapped:
+		account_type = "Cash" if _PAYMENT_METHOD_TYPES.get(name) == "Cash" else "Bank"
+		default_account = frappe.db.get_value(
+			"Account", {"company": company, "account_type": account_type, "is_group": 0}, "name"
+		)
+		if default_account:
+			mop.append("accounts", {"company": company, "default_account": default_account})
+			mop.save(ignore_permissions=True)
+
+	return mop.name
+
+
 @frappe.whitelist()
-def create_pos_profile(pos_name: str, company: str, warehouse: str):
-	"""Step 3. Idempotent: reuses this Company's existing POS Profile,
-	or an existing one with the same name, on retry.
+def create_pos_profile(pos_name: str, company: str, warehouse: str, payment_methods):
+	"""Step 3 — now includes payment methods in the SAME call, not a
+	separate step. This fixes a real bug: POS Profile's own validation
+	rejects `profile.insert()` outright with "Payment methods are
+	mandatory" if `payments` is empty, so the payments table has to be
+	built BEFORE insert, not added afterwards in a follow-up call like
+	the previous version of this API did.
+
+	`payment_methods` is a JSON list of the retail-friendly names shown
+	in the wizard — e.g. ["Cash", "Card"] — translated here into
+	whichever ERPNext Mode of Payment records are needed; the user
+	never sees or chooses a "Mode of Payment".
+
+	Idempotent: reuses this Company's existing POS Profile, or an
+	existing one with the same name, on retry — does not attempt to
+	reconcile a different payment-method selection into an
+	already-created profile.
 
 	This is the record that removes the hard-coded 'Default' POS
 	Profile dependency the mobile app used to have — every screen that
@@ -257,6 +322,10 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 	(see `pos_config.dart` / account.py's `get_my_companies` on the
 	Flutter side for how "current company" is tracked).
 	"""
+	payment_methods = frappe.parse_json(payment_methods)
+	if not payment_methods:
+		frappe.throw(_("Select at least one payment method."))
+
 	setup = _setup_doc(company)
 	if setup.pos_profile and frappe.db.exists("POS Profile", setup.pos_profile):
 		return {"status": "success", "pos_profile": setup.pos_profile, "reused": True}
@@ -287,6 +356,11 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 	if existing:
 		pos_profile_name = existing
 	else:
+		payments_rows = []
+		for i, method_name in enumerate(payment_methods):
+			mop_name = _ensure_mode_of_payment(method_name, company)
+			payments_rows.append({"mode_of_payment": mop_name, "default": 1 if i == 0 else 0})
+
 		profile = frappe.get_doc({
 			"doctype": "POS Profile",
 			"name": scoped_pos_name,
@@ -298,6 +372,7 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 			"write_off_account": write_off_account,
 			"write_off_cost_center": write_off_cost_center,
 			"write_off_limit": 5,
+			"payments": payments_rows,
 		})
 		profile.insert(ignore_permissions=True)
 		pos_profile_name = profile.name
@@ -305,6 +380,7 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 	setup.pos_profile = pos_profile_name
 	setup.default_customer = default_customer
 	setup.price_list = price_list
+	setup.payment_methods = json.dumps(payment_methods)
 	setup.save(ignore_permissions=True)
 
 	return {
@@ -312,35 +388,20 @@ def create_pos_profile(pos_name: str, company: str, warehouse: str):
 		"pos_profile": pos_profile_name,
 		"default_customer": default_customer,
 		"price_list": price_list,
+		"payment_methods": payment_methods,
 		"reused": bool(existing),
 	}
 
 
-def _ensure_mode_of_payment(name: str) -> str:
-	if frappe.db.exists("Mode of Payment", name):
-		return name
-	# Mode of Payment is shared/site-wide (no Company field) — reused
-	# across every Company on this site that picks "Cash"/"Card", same
-	# as the Price List and Customer Group helpers above. Deliberately
-	# minimal: no default account mapping per company here. That's
-	# needed for Payment Entry / full accounting reconciliation later,
-	# but isn't required to save/submit a Sales Invoice with this
-	# payment method for the MVP. Flagged in BACKLOG as a follow-up.
-	mop = frappe.get_doc({
-		"doctype": "Mode of Payment",
-		"mode_of_payment": name,
-		"type": "Cash" if name == "Cash" else "Bank",
-	})
-	mop.insert(ignore_permissions=True)
-	return mop.name
-
-
 @frappe.whitelist()
 def configure_payment_methods(pos_profile: str, methods, company: str):
-	"""Step 4. `methods` is a JSON list of Mode of Payment names, e.g.
-	["Cash", "Card"]. Idempotent: reuses existing Mode of Payment
-	records, and only adds rows to the POS Profile's payments table for
-	methods not already there — doesn't clear/duplicate on retry.
+	"""NOT part of the main wizard flow anymore (create_pos_profile
+	above handles payment methods at creation time, since POS Profile
+	rejects being created without at least one). Kept as a standalone
+	utility for reconfiguring an already-set-up Company's payment
+	methods later — e.g. a future Settings screen. Idempotent: reuses
+	existing Mode of Payment records, and only adds rows for methods
+	not already on the profile — doesn't clear/duplicate on retry.
 	"""
 	methods = frappe.parse_json(methods)
 	profile = frappe.get_doc("POS Profile", pos_profile)
@@ -348,7 +409,7 @@ def configure_payment_methods(pos_profile: str, methods, company: str):
 	existing_methods = {row.mode_of_payment for row in profile.payments}
 
 	for i, method_name in enumerate(methods):
-		mop_name = _ensure_mode_of_payment(method_name)
+		mop_name = _ensure_mode_of_payment(method_name, company)
 		if mop_name in existing_methods:
 			continue
 		profile.append("payments", {

@@ -4,6 +4,56 @@ Running session log for continuity between chats. Newest entry on top.
 
 ---
 
+## Session 22 — 2026-09-06
+**Branch:** `feature/mobile-app-bootstrap` (same PR #36)
+**Trigger:** Ahmed identified the exact root cause of the
+`create_pos_profile` failure himself: POS Profile's own backend
+validation rejects `insert()` with an empty `payments` table
+("Payment methods are mandatory") — the old flow (create the profile
+with no payments, then a separate `configure_payment_methods` call to
+add them) could never have worked, since step one always failed first.
+
+**Backend (`setup.py`):**
+- `create_pos_profile` now takes `payment_methods` (a JSON list of
+  retail-friendly names — "Cash", "Card", "Bank Transfer") and builds
+  the `payments` child-table rows BEFORE calling `insert()`, in the
+  same call that creates the profile.
+- `_ensure_mode_of_payment(name, company)` now also sets up a proper
+  per-company account mapping on the Mode of Payment's `accounts`
+  child table (`Mode of Payment Account`: company + default_account),
+  per Ahmed's explicit request — verified the exact child-table field
+  names against `mode_of_payment.json`/`mode_of_payment_account.json`
+  on erpnext's GitHub rather than guessing. Best-effort: if no
+  matching Cash/Bank account is found for that company, the Mode of
+  Payment is still created/reused without the mapping — `reqd: 0` on
+  that field, so it never blocks setup from completing.
+- `configure_payment_methods` kept as a standalone utility (e.g. for
+  a future Settings screen to reconfigure payment methods later) but
+  is no longer part of the main wizard flow.
+
+**Flutter:**
+- Wizard flow changed to match: the POS Profile step now just holds
+  the entered name (`SetupWizardState.pendingPosName`) and advances —
+  no backend call yet. The Payment Methods step's "Finish Setup" is
+  what actually calls `create_pos_profile` (name + payment methods
+  together) and then `complete_setup`.
+- `_PaymentMethodsStep` retitled "How do your customers pay?" per
+  Ahmed's exact wording — Cash and Card checked by default, Bank
+  Transfer added as a third, unchecked option. No ERPNext terminology
+  anywhere in this screen; the user only ever sees the three retail
+  names.
+- `resumeFor(company)` updated: if a POS Profile already exists for
+  the company being resumed, payment methods were necessarily already
+  attached (they're inseparable from creation now), so resuming just
+  finalizes (`complete_setup`) instead of asking about payment methods
+  again.
+
+**Still Blocked:** M-340 (whole wizard vs. a real site) and M-354
+(cross-company data isolation) — this session fixed a bug Ahmed found
+by reading the code, not by running it; still needs an actual test.
+
+---
+
 ## Session 21 — 2026-09-06
 **Branch:** `feature/mobile-app-bootstrap` (same PR #36)
 

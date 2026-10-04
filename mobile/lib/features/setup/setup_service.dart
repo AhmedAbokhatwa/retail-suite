@@ -49,14 +49,24 @@ class SetupService {
     return response.data['message']['warehouse'].toString();
   }
 
+  /// `paymentMethods` must be included in this SAME call — POS
+  /// Profile's own backend validation rejects creating one with an
+  /// empty payments table, so there's no "create first, add payment
+  /// methods after" option.
   Future<Map<String, dynamic>> createPosProfile({
     required String posName,
     required String company,
     required String warehouse,
+    required List<String> paymentMethods,
   }) async {
     final response = await _apiClient.dio.post(
       '/api/method/$_module.create_pos_profile',
-      data: {'pos_name': posName, 'company': company, 'warehouse': warehouse},
+      data: {
+        'pos_name': posName,
+        'company': company,
+        'warehouse': warehouse,
+        'payment_methods': jsonEncode(paymentMethods),
+      },
     );
     return Map<String, dynamic>.from(response.data['message'] as Map);
   }
