@@ -2,17 +2,22 @@ import { io } from "socket.io-client";
 
 let socket = null;
 
-export function initSocket(siteName) {
-  if (socket) return socket;
+export function initSocket() {
   try {
-    socket = io(siteName || window.location.origin, {
+    if (socket) return socket;
+    const { protocol, hostname, port } = window.location;
+    const socketPort = import.meta.env.VITE_SOCKETIO_PORT; // اختياري
+    const target =
+      port && socketPort ? `${protocol}//${hostname}:${socketPort}` : window.location.origin;
+
+    socket = io(target, {
       path: `/socket.io`,
       withCredentials: true,
       reconnectionAttempts: 5,
       autoConnect: false,
       transports: ["polling", "websocket"],
     });
-    console.log("[socket] connecting to", siteName || window.location.origin);
+    console.log("[socket] connecting to", target);
     socket.on("connect", () => console.log("[socket] connected"));
     socket.on("connect_error", (err) => console.warn("[socket] error:", err.message));
     socket.on("disconnect", () => console.log("[socket] disconnected"));
