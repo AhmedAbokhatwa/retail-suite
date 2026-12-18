@@ -1,1 +1,37 @@
-{{ index_html }}
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/assets/retail/retail_suite/assets/retail-BpQVLFyS.svg" />
+
+  <!-- مهم جدًا للموبايل -->
+  <meta name="viewport" content="width=device-width, initial-scale=7.0" />
+
+  <!-- تحسين تجربة POS (fullscreen feel) -->
+  <meta name="theme-color" content="#4CAF50" />
+
+  <title>Retail Suite</title>
+
+  <!-- Ionicons -->
+  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script type="module" crossorigin src="/assets/retail/retail_suite/assets/index-8t7zy2N3.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/retail/retail_suite/assets/vendor-Xn7GrDKh.js">
+  <link rel="stylesheet" crossorigin href="/assets/retail/retail_suite/assets/index-DZpRouwH.css">
+</head>
+
+<body>
+  <div id="app"></div>
+
+
+          <script>
+              {% for key in boot %}
+              window["{{ key }}"] = {{ boot[key] | tojson }};
+              {% endfor %}
+          </script>
+          </body>
+
+
+</html>
