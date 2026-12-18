@@ -17,7 +17,7 @@
 
   <!-- Ionicons -->
   <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
-  <script type="module" crossorigin src="/assets/retail/retail_suite/assets/index-D_znN1Ou.js"></script>
+  <script type="module" crossorigin src="/assets/retail/retail_suite/assets/index-8t7zy2N3.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/retail/retail_suite/assets/vendor-Xn7GrDKh.js">
   <link rel="stylesheet" crossorigin href="/assets/retail/retail_suite/assets/index-DZpRouwH.css">
 </head>
@@ -25,6 +25,13 @@
 <body>
   <div id="app"></div>
 
-</body>
+
+          <script>
+              {% for key in boot %}
+              window["{{ key }}"] = {{ boot[key] | tojson }};
+              {% endfor %}
+          </script>
+          </body>
+          
 
 </html>
