@@ -68,17 +68,43 @@ def update_opening_shift_data(data, pos_profile):
     data["stock_settings"] = {}
     data["stock_settings"].update({"allow_negative_stock": allow_negative_stock})
 
-@frappe.whitelist()
-def get_opening_dialog_data():
-    data = {}
-    data["companies"] = frappe.get_list("Company", limit_page_length=0, order_by="name")
-    data["pos_profiles_data"] = frappe.get_list(
+def get_user_pos_profiles(is_admin):
+    """Enabled POS Profiles the session user can use.
+
+    Admins get all of them. Other users get the profiles that list them,
+    or that list no users at all.
+    """
+    if not frappe.has_permission("POS Profile", "read"):
+        return []
+
+    profiles = frappe.get_list(
         "POS Profile",
         filters={"disabled": 0},
         fields=["name", "company", "currency"],
         limit_page_length=0,
         order_by="name",
     )
+    if is_admin or not profiles:
+        return profiles
+
+    assigned = {}
+    for row in frappe.get_all(
+        "POS Profile User",
+        filters={"parent": ["in", [p.name for p in profiles]], "parenttype": "POS Profile"},
+        fields=["parent", "user"],
+    ):
+        assigned.setdefault(row.parent, set()).add(row.user)
+
+    user = frappe.session.user
+    return [p for p in profiles if p.name not in assigned or user in assigned[p.name]]
+
+
+@frappe.whitelist()
+def get_opening_dialog_data():
+    data = {}
+    data["can_create_pos_profile"] = "System Manager" in frappe.get_roles()
+    data["companies"] = frappe.get_list("Company", limit_page_length=0, order_by="name")
+    data["pos_profiles_data"] = get_user_pos_profiles(data["can_create_pos_profile"])
 
     pos_profiles_list = []
     for i in data["pos_profiles_data"]:

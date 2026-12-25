@@ -81,9 +81,14 @@
   />
   <!-- No Shift Overlay -->
   <NoShiftOverlay
-    v-if="!shiftStore.isShiftOpen && !isCheckingShift && !showShiftModal && !showOpenShiftModal"
+    v-if="!shiftStore.isShiftOpen && !isCheckingShift && !showShiftModal && !showOpenShiftModal && !missingPosProfile"
     :primary-color="primaryColor"
     @open="showShiftModal = true"
+  />
+
+  <NoPosProfileDialog
+    v-if="missingPosProfile"
+    :can-create="canCreatePosProfile"
   />
 
   <ShiftSelectionModal
@@ -143,6 +148,7 @@ import { getBarcodeTypes} from '@/composables/barcode'
 import OpenShiftModal from '@/components/modals/OpenShiftModal.vue'
 import ShiftSelectionModal from '@/components/modals/ShiftSelectionModal.vue'
 import NoShiftOverlay from '@/components/modals/NoShiftOverlay.vue'
+import NoPosProfileDialog from '@/components/modals/NoPosProfileDialog.vue'
 import { useProductsStore } from '@/stores/products'
 
 const showBarcodes = ref(false)
@@ -155,6 +161,8 @@ const showFirstTimeModal = ref(false)
 const showReceiptModal = ref(false)
 const showInvoicesDialog = ref(false)
 const showOpenShiftModal = ref(false)
+const missingPosProfile = ref(false)
+const canCreatePosProfile = ref(false)
 const receiptData = ref(null)
 const selectedInvoice = ref(null)
 const user = ref(null)
@@ -562,11 +570,25 @@ onMounted(async () => {
   await shiftStore.loadActiveShifts()
 
   if (!shiftStore.isShiftOpen) {
-    showShiftModal.value = true
+    if (!shiftStore.availableShifts.length) {
+      await checkPosProfile()
+    }
+    showShiftModal.value = !missingPosProfile.value
   }
 
   isCheckingShift.value = false
 })
+
+const checkPosProfile = async () => {
+  try {
+    const data = await shiftStore.getOpeningDialogData()
+    canCreatePosProfile.value = Boolean(data.can_create_pos_profile)
+    missingPosProfile.value = !data.pos_profiles_data.length
+  } catch (e) {
+    // offline or server error: keep the normal shift flow
+    console.error('Could not check POS Profiles:', e)
+  }
+}
 
 const handleShiftSelected = async (shift) => {
   await shiftStore.setActiveShift(shift)
