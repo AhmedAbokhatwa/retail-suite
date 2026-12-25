@@ -32,7 +32,7 @@
             v-if="canCreate"
             href="/desk/pos-profile/new"
             class="px-4 py-2 rounded-lg text-sm font-bold text-white"
-            style="background: var(--icon-color-green);"
+            :style="{ background: primaryColor }"
           >
             {{ __('New POS Profile') }}
           </a>
@@ -43,8 +43,17 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { useSettingsStore } from '@/stores/settings'
+
 defineProps({
   canCreate: { type: Boolean, default: false },
+})
+
+const settingsStore = useSettingsStore()
+const settings = computed(() => settingsStore.settings)
+const primaryColor = computed(() => {
+  return settings.value?.appearance?.primaryColor || '#06b6d4'
 })
 
 const reload = () => window.location.reload()
