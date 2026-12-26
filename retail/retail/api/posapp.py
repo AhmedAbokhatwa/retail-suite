@@ -566,12 +566,48 @@ def _get_customer_names(pos_profile):
     else:
         filters["name"] = pos_profile.get("customer")
 
-    return frappe.db.get_all(
+    customers = frappe.db.get_all(
         "Customer",
         filters=filters,
-        fields=["name", "customer_name", "territory", "customer_type"],
+        fields=["name", "customer_name", "territory", "customer_type",
+                "customer_group", "mobile_no", "tax_id", "image"],
         order_by="name asc"
     )
+    add_customer_phones(customers)
+    return customers
+
+
+def add_customer_phones(customers):
+    """Add all contact phone numbers, using two queries for the whole list."""
+    if not customers:
+        return
+
+    links = frappe.db.get_all(
+        "Dynamic Link",
+        filters={"parenttype": "Contact", "link_doctype": "Customer",
+                 "link_name": ["in", [c.name for c in customers]]},
+        fields=["parent", "link_name"],
+    )
+    if not links:
+        return
+
+    numbers = {}
+    for row in frappe.db.get_all(
+        "Contact Phone",
+        filters={"parenttype": "Contact", "parent": ["in", [d.parent for d in links]]},
+        fields=["parent", "phone"],
+        order_by="is_primary_mobile_no desc, idx asc",
+    ):
+        numbers.setdefault(row.parent, []).append(row.phone)
+
+    phones = {}
+    for link in links:
+        phones.setdefault(link.link_name, []).extend(numbers.get(link.parent, []))
+
+    for customer in customers:
+        customer.phones = phones.get(customer.name, [])
+        if not customer.mobile_no and customer.phones:
+            customer.mobile_no = customer.phones[0]
 
 @frappe.whitelist()
 def create_customer(
