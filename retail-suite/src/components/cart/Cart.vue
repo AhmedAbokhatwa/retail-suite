@@ -119,7 +119,7 @@
         <transition-group name="cart-item" tag="div">
           <CartItem
             v-for="item in cartStore.cart"
-            :key="item.item_code + (item.serial_no || '') + (item.batch_no || '')"
+            :key="item.item_code + item.uom + (item.has_serial_no ? '' : item.serial_no || '') + (item.batch_no || '')"
             :item="item"
             :readonly="cartStore.isReadOnly"
             @update-quantity="handleUpdateQuantity"
@@ -295,10 +295,10 @@ const handleUpdateQuantity = (item_code, newQuantity) => {
   cartStore.updateQuantity(item_code, newQuantity)
 }
 
-const handleRemoveItem = (item_code) => {
+const handleRemoveItem = (line) => {
   if (cartStore.isReadOnly) return
-  cartStore.removeFromCart(item_code)
-  emit('item-removed', item_code)
+  cartStore.removeFromCart(line)
+  emit('item-removed', line.item_code)
 }
 
 /* ──────────────────────────────────────────────────────────

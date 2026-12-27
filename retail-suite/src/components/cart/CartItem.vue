@@ -32,12 +32,24 @@
         </h5>
 
         <!-- Serial No -->
+        <button
+          v-if="item.has_serial_no && !readonly"
+          type="button"
+          class="text-xs font-semibold px-2 py-0.5 rounded mt-0.5 w-fit"
+          :style="serialDone
+            ? { background: 'rgba(16,185,129,0.12)', color: '#10b981' }
+            : { background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }"
+          @click.stop="serialStore.open(item.item_code, item.uom)"
+        >
+          {{ __('Serials') }} {{ item.serials.length }}/{{ cartStore.requiredSerials(item) }}
+        </button>
         <span
           v-if="item.serial_no"
-          class="text-xs px-1.5 py-0.5 rounded mt-0.5 w-fit"
+          class="text-xs px-1.5 py-0.5 rounded mt-0.5 w-fit max-w-full truncate"
           :style="{ background: 'rgba(16,185,129,0.1)', color: '#0F6E56' }"
+          :title="item.serial_no"
         >
-          # {{ item.serial_no }}
+          # {{ serialPreview }}
         </span>
 
         <!-- Batch No -->
@@ -170,6 +182,8 @@
 </template>
 
 <script setup>
+import { useCartStore } from '@/stores/cart'
+import { useSerialStore } from '@/stores/serial'
 import { ref, computed, watch } from 'vue'
 import PlusIcon from '@/components/icons/PlusIcon.svg'
 import MinusIcon from '@/components/icons/MinusIcon.svg'
@@ -209,7 +223,16 @@ const hasError = ref(false)
 const displayQuantity = ref(props.item.qty)
 const pendingQuantity = ref(props.item.qty)
 
-const isSerialItem = computed(() => !!props.item.serial_no)
+// old style lines (returns) have a fixed quantity, serialized lines do not
+const isSerialItem = computed(() => !!props.item.serial_no && !props.item.has_serial_no)
+
+const cartStore = useCartStore()
+const serialStore = useSerialStore()
+const serialDone = computed(() => props.item.serials?.length === cartStore.requiredSerials(props.item))
+const serialPreview = computed(() => {
+  const list = (props.item.serial_no || '').split('\n')
+  return list.length > 1 ? `${list.at(-1)} (+${list.length - 1})` : list[0]
+})
 
 // Computed properties
 const itemTotal = computed(() => {
@@ -250,13 +273,13 @@ const increaseQuantity = () => {
     newQty += 1
   }
 
-  emit('update-quantity', props.item.item_code, newQty, props.mode)
+  emit('update-quantity', props.item, newQty, props.mode)
 }
 
 const decreaseQuantity = () => {
 
   if (isSerialItem.value) {
-    emit('remove-item', props.item.item_code)
+    emit('remove-item', props.item)
     return
   }
 
@@ -272,12 +295,12 @@ const decreaseQuantity = () => {
     if (newQty > 1) {
       newQty -= 1
     } else {
-      emit('remove-item', props.item.item_code)
+      emit('remove-item', props.item)
       return
     }
   }
 
-  emit('update-quantity', props.item.item_code, newQty)
+  emit('update-quantity', props.item, newQty)
 }
 
 const handleQuantityInput = (event) => {
@@ -352,7 +375,7 @@ const updateQuantity = async (newQuantity) => {
   hasError.value = false
 
   try {
-    emit('update-quantity', props.item.item_code, newQuantity, props.mode)
+    emit('update-quantity', props.item, newQuantity, props.mode)
 
     await new Promise(resolve => setTimeout(resolve, 200))
   } catch (error) {
@@ -388,7 +411,7 @@ const updateQuantity = async (newQuantity) => {
       // Simulate async operation
       await new Promise(resolve => setTimeout(resolve, 300))
 
-      emit('remove-item', props.item.item_code)
+      emit('remove-item', props.item)
     } catch (error) {
       console.error('Failed to remove item:', error)
     } finally {

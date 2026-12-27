@@ -68,6 +68,18 @@
 
       <!-- Info Area -->
     <div class="px-3 pt-2 pb-3" :style="{ background: 'var(--card-bg)' }">
+      <!-- Serialized items: manage or scan straight from the card -->
+      <div v-if="isSerialItem" class="flex gap-1 mb-2" @click.stop>
+        <button type="button" class="flex-1 py-1 rounded-lg text-xs font-bold" :style="{ border: '1px solid var(--card-border)', color: 'var(--text-main)' }"
+          @click="serialStore.openForProduct(basePayload())">
+          # {{ __('Serials') }}
+        </button>
+        <button type="button" class="px-3 py-1 rounded-lg text-xs" :style="{ border: '1px solid var(--card-border)' }"
+          :title="__('Scan serial numbers')" @click="scanSerials">
+          📷
+        </button>
+      </div>
+
       <!-- Name -->
       <p
         class="font-semibold text-sm truncate leading-tight"
@@ -148,58 +160,6 @@
     </div>
   </div>
 
-<!-- Serial Picker Modal -->
-<Teleport to="body">
-  <div
-    v-if="showSerialPicker"
-    class="fixed inset-0 z-50 flex items-center justify-center"
-    :style="{ background: 'rgba(0,0,0,0.5)' }"
-    @click.self="showSerialPicker = false"
-  >
-    <div
-      class="rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden"
-      :style="{ background: 'var(--card-bg)', border: '1px solid var(--card-border)' }"
-    >
-      <!-- Header -->
-      <div
-        class="flex items-center justify-between px-4 py-3"
-        :style="{ borderBottom: '1px solid var(--card-border)' }"
-      >
-        <p class="font-semibold text-sm" :style="{ color: 'var(--text-main)' }">
-          {{ __('Select Serial No') }}
-        </p>
-        <button @click="showSerialPicker = false" :style="{ color: 'var(--text-muted)' }">✕</button>
-      </div>
-
-      <!-- Item Info -->
-      <div class="px-4 py-2" :style="{ borderBottom: '1px solid var(--card-border)' }">
-        <p class="text-xs font-medium" :style="{ color: 'var(--text-muted)' }">
-          {{ product.item_name }}
-        </p>
-      </div>
-
-      <!-- Serial List -->
-      <div class="overflow-y-auto max-h-64">
-        <button
-          v-for="s in product.serial_no_data"
-          :key="s.serial_no"
-          class="w-full text-left px-4 py-2.5 text-sm transition-colors"
-          :disabled="isSerialInCart(s.serial_no)"
-          :style="{
-            color: isSerialInCart(s.serial_no) ? 'var(--text-muted)' : 'var(--text-main)',
-            borderBottom: '1px solid var(--card-border)',
-            opacity: isSerialInCart(s.serial_no) ? 0.4 : 1,
-            cursor: isSerialInCart(s.serial_no) ? 'not-allowed' : 'pointer'
-          }"
-          @click="!isSerialInCart(s.serial_no) && selectSerial(s.serial_no)"
-        >
-          # {{ s.serial_no }}
-          <span v-if="isSerialInCart(s.serial_no)" class="text-xs ml-1">✓ {{ __('In Cart') }}</span>
-        </button>
-      </div>
-    </div>
-  </div>
-</Teleport>
 </template>
 <script setup>
 import { ref, computed} from 'vue'
@@ -207,10 +167,18 @@ import { formatPrice } from '@/utils/formatters'
 import  PlusIcon from '@/components/icons/PlusIcon.svg';
 import LoadingSpinner from '../icons/LoadingSpinner.vue';
 import { useCartStore } from '@/stores/cart'
+import { useSerialStore } from '@/stores/serial'
 import { useProductsStore } from '@/stores/products'
 
 
 const cartStore = useCartStore()
+const serialStore = useSerialStore()
+
+const scanSerials = () => {
+  if (serialStore.openForProduct(basePayload())) {
+    serialStore.camera = { item_code: props.product.item_code }
+  }
+}
 const props = defineProps({
   product: { type: Object, required: true },
   isInCart: { type: Boolean, default: false },
@@ -223,7 +191,6 @@ const emit = defineEmits(['add-to-cart', 'remove-from-cart', 'view-details'])
 const store = useProductsStore()
 
 const isLoading = ref(false)
-const showSerialPicker = ref(false)
 const showBatchPicker = ref(false)
 
 const selectedUom = ref(
@@ -312,18 +279,6 @@ const handleClick = () => emit('view-details', props.product)
 const isSerialItem = computed(() => !!props.product.has_serial_no)
 const isBatchItem  = computed(() => !!props.product.has_batch_no)
 
-const selectSerial = (serial_no) => {
-  const alreadyInCart = cartStore.cart.find(i => i.serial_no === serial_no)
-  if (alreadyInCart) {
-    window.$toast?.warning(__('Serial already in cart'))
-    return
-  }
-  showSerialPicker.value = false
-  emit('add-to-cart', { ...basePayload(), serial_no })
-}
-
-const isSerialInCart = (serial_no) => !!cartStore.cart.find(i => i.serial_no === serial_no)
-
 const handleQuickAdd = async () => {
   if (isLoading.value || outOfStock.value) return
   isLoading.value = true
@@ -331,12 +286,7 @@ const handleQuickAdd = async () => {
   try {
 
     if (isSerialItem.value) {
-      const serials = props.product.serial_no_data || []
-      if (serials.length === 1) {
-        emit('add-to-cart', { ...basePayload(), serial_no: serials[0].serial_no })
-      } else {
-        showSerialPicker.value = true
-      }
+      serialStore.openForProduct(basePayload())
       return
     }
 

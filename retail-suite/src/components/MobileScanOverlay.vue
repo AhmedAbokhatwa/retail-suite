@@ -616,6 +616,8 @@ watch(pairingConfirmed, (val) => {
 const props = defineProps({
   modelValue:  { type: Boolean,  default: false },
   onAddToCart: { type: Function, required: true },
+  // when given, the caller handles the code and returns { ok, message, item_name }
+  onScan:      { type: Function, default: null },
   posProfile:  { type: Object,   default: () => ({}) },
   priceList:   { type: String,   default: '' },
   warehouse:   { type: String,   default: '' },
@@ -668,7 +670,8 @@ const DEBOUNCE_MS = 700
 // ── Auto-scan on input ──────────────────────────────────────
 watch(manualInput,async (val) => {
   console.log("manualInput changed to:",val)
-   if (val && fastMode.value) {
+   // typed codes are sent on Enter when the caller handles them
+   if (val && fastMode.value && !props.onScan) {
     console.log("Start scanning...", fastMode.value)
     await processValue(val)
 
@@ -713,7 +716,21 @@ const buildCartMeta = (item, context) => {
   return meta
 }
 
+const processExternal = async (rawValue) => {
+  const result = await props.onScan(rawValue)
+  const title = result.ok ? (result.item_name || rawValue) : result.message
+  scanHistory.value.unshift({
+    id: Date.now() + Math.random(), rawValue: title, found: result.ok, pending: false, type: null,
+    item_name: title, item_code: [result.serial_no, result.required ? `${result.assigned}/${result.required}` : ''].filter(Boolean).join('  '),
+    time: new Date().toLocaleTimeString('en-US'),
+  })
+  if (scanHistory.value.length > 30) scanHistory.value.pop()
+  if (result.ok) beepSuccess()
+  showToast({ type: result.ok ? 'success' : 'error', icon: result.ok ? '✓' : '✗', title: result.message, sub: result.serial_no || rawValue })
+}
+
 const processValue = async (rawValue) => {
+  if (props.onScan) return processExternal(rawValue)
   if (isResolving.value) return
   isResolving.value = true
   resolvedType.value = ''
@@ -794,7 +811,9 @@ const onBarcodeDetected = async (result) => {
   const barcode = result?.codeResult?.code
   if (!barcode) return
   const now = Date.now()
-  if (barcode === lastScanned && now - lastScannedTime < DEBOUNCE_MS) return
+  // a label held in front of the camera must not report "already in cart"
+  const wait = props.onScan ? 3000 : DEBOUNCE_MS
+  if (barcode === lastScanned && now - lastScannedTime < wait) return
   lastScanned = barcode; lastScannedTime = now
   await processValue(barcode)
 }

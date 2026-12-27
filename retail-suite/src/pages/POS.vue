@@ -86,6 +86,17 @@
     @open="showShiftModal = true"
   />
 
+  <SerialManagerDialog />
+
+  <!-- camera opened from the search bar, a product card or the serial manager -->
+  <MobileScanOverlay
+    :model-value="!!serialStore.camera"
+    :on-scan="handleCameraScan"
+    :pos-profile="shiftStore.pos_profile"
+    :on-add-to-cart="handleAddToCart"
+    @update:model-value="serialStore.camera = null"
+  />
+
   <NoPosProfileDialog
     v-if="missingPosProfile"
     :can-create="canCreatePosProfile"
@@ -148,6 +159,9 @@ import { getBarcodeTypes} from '@/composables/barcode'
 import OpenShiftModal from '@/components/modals/OpenShiftModal.vue'
 import ShiftSelectionModal from '@/components/modals/ShiftSelectionModal.vue'
 import NoShiftOverlay from '@/components/modals/NoShiftOverlay.vue'
+import SerialManagerDialog from '@/components/serial/SerialManagerDialog.vue'
+import MobileScanOverlay from '@/components/MobileScanOverlay.vue'
+import { useSerialStore } from '@/stores/serial'
 import NoPosProfileDialog from '@/components/modals/NoPosProfileDialog.vue'
 import { useProductsStore } from '@/stores/products'
 
@@ -161,6 +175,11 @@ const showFirstTimeModal = ref(false)
 const showReceiptModal = ref(false)
 const showInvoicesDialog = ref(false)
 const showOpenShiftModal = ref(false)
+const serialStore = useSerialStore()
+const handleCameraScan = (code) => {
+  const item_code = serialStore.camera?.item_code || null
+  return serialStore.scan(code, { item_code, mode: item_code ? 'serial' : 'product' })
+}
 const missingPosProfile = ref(false)
 const canCreatePosProfile = ref(false)
 const receiptData = ref(null)

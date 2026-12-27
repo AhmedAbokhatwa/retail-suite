@@ -1,5 +1,29 @@
 <template>
-  <div class="sticky top-0 z-0 flex px-2 flex-row gap-2">
+  <div class="px-2 space-y-2">
+  <!-- Scan target and camera -->
+  <div class="flex items-center gap-2">
+    <button
+      v-for="m in [{ id: 'product', label: __('Scan Product') }, { id: 'serial', label: __('Scan Serial Number') }]"
+      :key="m.id"
+      type="button"
+      class="px-3 py-1 rounded-full text-xs font-bold"
+      :style="scanMode === m.id
+        ? { background: primaryColor, color: '#fff' }
+        : { border: '1px solid var(--card-border)', color: 'var(--text-sub)' }"
+      @click="scanMode = m.id; focus()"
+    >
+      {{ m.label }}
+    </button>
+    <button
+      type="button"
+      class="ms-auto px-3 py-1 rounded-full text-xs font-bold text-white"
+      :style="{ background: primaryColor }"
+      @click="serialStore.camera = { item_code: null }"
+    >
+      📷 {{ __('Scanner') }}
+    </button>
+  </div>
+  <div class="sticky top-0 z-0 flex flex-row gap-2 relative">
     <!-- Mode Toggle Button -->
     <div
       @click="switchMode()"
@@ -81,13 +105,16 @@
       @keydown="handleKeydown"
     />
   </div>
+  <ScanResult v-if="showResult" :result="serialStore.last" />
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, computed } from 'vue'
+import { ref, onMounted, nextTick, computed, watch } from 'vue'
+import { useSerialStore } from '@/stores/serial'
+import ScanResult from '@/components/serial/ScanResult.vue'
 import { useShiftStore } from '../stores/shift'
 import { useSettingsStore } from '../stores/settings'
-import { useCartStore } from '@/stores/cart'
 import { __ } from '@/i18n/index'
 import BarcodeScannerIcon from '@/components/icons/BarcodeScanner.svg'
 
@@ -117,11 +144,9 @@ const emit = defineEmits(['update:modelValue', 'search', 'clear', 'enter', 'barc
 
 const mainInput = ref(null)
 const isLoading = ref(false)
-const isProcessingBarcode = ref(false)
 
 // Stores
 const shiftStore = useShiftStore()
-const cartStore = useCartStore()
 const settingsStore = useSettingsStore()
 
 const settings = computed(() => settingsStore.settings)
@@ -158,54 +183,27 @@ const switchMode = () => {
   })
 }
 
-const handleBarcodeDetected = async (barcodeData) => {
-  if (isProcessingBarcode.value) return
-  isProcessingBarcode.value = true
+const serialStore = useSerialStore()
+const scanMode = ref('product')   // 'product' | 'serial'
+const showResult = ref(false)
+let resultTimer = null
+
+const runScan = async (value) => {
   isLoading.value = true
-
+  emit('update:modelValue', '')
   try {
-    const { barcode } = barcodeData
-
-    if (!shiftStore.isShiftOpen) {
-      window.$toast?.warning(__('Please open the POS first'))
-      return
-    }
-
-    const response = await shiftStore.getItemsFromFrappeDB(
-      shiftStore.pos_profile,
-      shiftStore.pos_profile?.selling_price_list,
-      null,
-      barcode
-    )
-
-    const items = response?.items ?? (Array.isArray(response) ? response : [])
-    const searchContext = response?.search_context || {}
-
-    if (items.length > 0) {
-      const product = items[0]
-      const selectedUom = searchContext.uom || product.stock_uom
-
-      cartStore.addToCart({
-        ...product,
-        uom: selectedUom,
-        rate: product.uom_prices?.[selectedUom]?.rate || product.rate,
-        conversion_factor: product.uom_prices?.[selectedUom]?.conversion_factor || 1,
-        barcode: searchContext.barcode || '',
-      })
-
-      window.$toast?.success(`${product.item_name}`)
-    } else {
-      window.$toast?.error(__('Product {0} not found', { 0: barcode }))
-    }
-  } catch (error) {
-    console.error('❌ Error processing barcode:', error)
-    window.$toast?.error(__('Error processing barcode'))
+    return await serialStore.scan(value, { mode: scanMode.value })
   } finally {
     isLoading.value = false
-    isProcessingBarcode.value = false
-    emit('update:modelValue', '')
   }
 }
+
+watch(() => serialStore.last, (result) => {
+  if (!result || serialStore.target) return
+  showResult.value = true
+  clearTimeout(resultTimer)
+  resultTimer = setTimeout(() => { showResult.value = false }, result.ok ? 3000 : 6000)
+})
 
 const handleInput = (event) => {
   const value = event.target.value
@@ -222,12 +220,17 @@ const handleKeydown = async (event) => {
     event.preventDefault()
     const value = event.target.value.trim()
 
-    if (/^\d{8,20}$/.test(value)) {
-      await handleBarcodeDetected({
-        barcode: value,
-        source: isScannerMode.value ? 'scanner' : 'manual'
-      })
-    } else if (value.length >= 2) {
+    if (!value) return
+    // one word can be a barcode or a serial number, anything else is a text search
+    const looksLikeCode = scanMode.value === 'serial' || isScannerMode.value || /^[\w\-./#]*\d[\w\-./#]*$/.test(value)
+    if (!looksLikeCode) {
+      emit('enter', value)
+      return
+    }
+    const result = await runScan(value)
+    // not a code after all: keep it as a text search
+    if (result.reason === 'not_found' && scanMode.value === 'product' && !isScannerMode.value) {
+      emit('update:modelValue', value)
       emit('enter', value)
     }
   }

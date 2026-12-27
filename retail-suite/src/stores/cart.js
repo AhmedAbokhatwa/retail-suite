@@ -130,6 +130,8 @@ export const useCartStore = defineStore('cart', () => {
       return false
     }
 
+    if (product.has_serial_no) return addSerialItem(product)
+
     const cf         = product.conversion_factor || 1
     const totalStock = product.actual_qty
 
@@ -187,23 +189,109 @@ export const useCartStore = defineStore('cart', () => {
     return true
   }
 
-  const removeFromCart = (item_code) => {
+  /* ── Serialized items: one line per item + UOM, serials listed on it ── */
+  const requiredSerials = (line) => Math.round(line.qty * (line.conversion_factor || 1))
+
+  const serialsInCart = computed(() => new Set(cart.value.flatMap(i => i.serials || [])))
+
+  const incompleteSerialLines = computed(() =>
+    isReturnMode.value
+      ? []
+      : cart.value.filter(i => i.has_serial_no && i.serials.length !== requiredSerials(i))
+  )
+
+  const _syncSerials = (line, serials) => {
+    line.serials = serials
+    line.serial_no = serials.join('\n')
+  }
+
+  // returns how many serials were accepted
+  const addSerials = (line, serials) => {
+    const free = requiredSerials(line) - line.serials.length
+    const fresh = [...new Set(serials)].filter(s => !serialsInCart.value.has(s)).slice(0, Math.max(0, free))
+    _syncSerials(line, [...line.serials, ...fresh])
+    return fresh.length
+  }
+
+  const removeSerial = (line, serial) => _syncSerials(line, line.serials.filter(s => s !== serial))
+
+  const addSerialItem = (product) => {
+    const serial = product.serial_no || ''
+    if (serial && serialsInCart.value.has(serial)) {
+      window.$toast?.warning(__('Serial {0} already in cart', [serial]))
+      return false
+    }
+
+    const lines = cart.value.filter(i => i.item_code === product.item_code)
+    // a scanned serial first fills a line that is still waiting for one
+    if (serial) {
+      const open = lines.find(i => i.serials.length < requiredSerials(i))
+      if (open) return addSerials(open, [serial]) > 0
+    }
+
+    const uom = serial ? product.stock_uom : (product.uom || product.stock_uom)
+    const price = product.uom_prices?.[uom]
+    const cf = price?.conversion_factor || (uom === product.uom ? product.conversion_factor : 1) || 1
+    const used = lines.reduce((sum, i) => sum + requiredSerials(i), 0)
+
+    if (product.actual_qty != null && used + cf > product.actual_qty) {
+      window.$toast?.warning(__('Not enough stock. Available: {0} {1}', [product.actual_qty - used, product.stock_uom]))
+      return false
+    }
+
+    let line = lines.find(i => i.uom === uom)
+    if (line) {
+      line.qty += 1
+    } else {
+      const rate = price?.rate || product.rate
+      cart.value.push({
+        item_code:         product.item_code,
+        item_name:         product.item_name,
+        rate,
+        original_rate:     product.original_rate || rate,
+        image:             product.image || '',
+        barcode:           product.barcode || '',
+        category:          product.item_group || '',
+        qty:               1,
+        uom,
+        conversion_factor: cf,
+        stock_uom:         product.stock_uom,
+        actual_qty:        product.actual_qty,
+        has_serial_no:     1,
+        serials:           [],
+        serial_no:         '',
+        batch_no:          product.batch_no || '',
+        addedAt:           new Date().toISOString(),
+      })
+      line = cart.value[cart.value.length - 1]
+    }
+
+    if (serial) addSerials(line, [serial])
+    return true
+  }
+
+  // accepts a cart line, or an item_code
+  const findLine = (target) =>
+    typeof target === 'object' ? target : cart.value.find(i => i.item_code === target)
+
+  const removeFromCart = (target) => {
     if (isReadOnly.value) return
-    const index = cart.value.findIndex(i => i.item_code === item_code)
+    const index = cart.value.indexOf(findLine(target))
     if (index !== -1) cart.value.splice(index, 1)
   }
 
-  const updateQuantity = (item_code, newQty) => {
+  const updateQuantity = (target, newQty) => {
     if (isReadOnly.value) {
       window.$toast?.warning(__('Quantity is locked in return mode'))
       return
     }
 
-    const item = cart.value.find(i => i.item_code === item_code)
+    const item = findLine(target)
     if (!item) return
+    const item_code = item.item_code
 
     if (newQty <= 0) {
-      removeFromCart(item_code)
+      removeFromCart(item)
       return
     }
 
@@ -225,6 +313,9 @@ export const useCartStore = defineStore('cart', () => {
     }
 
     item.qty = newQty
+    if (item.has_serial_no && item.serials.length > requiredSerials(item)) {
+      _syncSerials(item, item.serials.slice(0, requiredSerials(item)))
+    }
   }
 
   const addQuantity = (item_code, amount) => {
@@ -396,6 +487,10 @@ export const useCartStore = defineStore('cart', () => {
         conversion_factor: item.conversion_factor || 1,
         actual_qty:        item.actual_qty,
         serial_no:         item.serial_no  || '',
+        ...(item.serial_no && {
+          has_serial_no: 1,
+          serials: item.serial_no.split('\n').filter(Boolean),
+        }),
         batch_no:          item.batch_no   || '',
         addedAt:           new Date().toISOString(),
       })
@@ -642,6 +737,11 @@ export const useCartStore = defineStore('cart', () => {
     // Cart
     addToCart,
     removeFromCart,
+    requiredSerials,
+    serialsInCart,
+    incompleteSerialLines,
+    addSerials,
+    removeSerial,
     updateQuantity,
     addQuantity,
     getCartItem,

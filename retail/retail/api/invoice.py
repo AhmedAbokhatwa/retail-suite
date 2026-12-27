@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.mapper import get_mapped_doc
+from retail.retail.api.serial import validate_invoice_serials
 from erpnext.accounts.party import get_party_account
 from frappe.utils import flt, add_days, getdate, nowdate
 from frappe.utils.background_jobs import enqueue
@@ -222,17 +223,21 @@ def prepare_invoice(invoice_doc, data, invoice=None):
     )
 
     if invoice:
-        cart_items = {i.get("item_code"): i for i in invoice.get("items", [])}
+        # match row by row: one item can be on several lines with different serials
+        pool = list(invoice.get("items", []))
         for item in invoice_doc.items:
-            cart_item = cart_items.get(item.item_code)
-            if not cart_item:
+            index = next((i for i, c in enumerate(pool)
+                          if c.get("item_code") == item.item_code
+                          and (c.get("uom") or item.uom) == item.uom), None)
+            if index is None:
                 continue
+            cart_item = pool.pop(index)
 
             serial_no = cart_item.get("serial_no")
             batch_no  = cart_item.get("batch_no")
             barcode   = cart_item.get("barcode")
 
-            if use_new_fields:
+            if use_new_fields or serial_no:
                 if serial_no or batch_no:
                     item.use_serial_batch_fields = 1
                     if serial_no:
@@ -308,6 +313,7 @@ def submit_invoice(invoice, data):
     is_payment_entry = apply_customer_credit(invoice_doc, data)
 
     prepare_invoice(invoice_doc, data, invoice=invoice)
+    validate_invoice_serials(invoice_doc)
 
     return submit_invoice_doc(invoice_doc, data, is_payment_entry, cash_account)
 

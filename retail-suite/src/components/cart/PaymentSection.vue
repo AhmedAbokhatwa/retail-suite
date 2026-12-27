@@ -485,7 +485,7 @@ const insufficientAmount = computed(() => {
 
 const canSubmit = computed(() => {
 
-  if (cartStore.isProcessing || hasPaymentError.value) {
+  if (cartStore.isProcessing || hasPaymentError.value || cartStore.incompleteSerialLines.length) {
     return false
   }
 
@@ -541,6 +541,9 @@ const submitButtonClass = computed(() => {
 })
 
 const submitButtonText = computed(() =>{
+    if (cartStore.incompleteSerialLines.length) {
+      return __('Complete serial numbers')
+    }
     if (props.mode === 'draft') {
       if (cartStore.isProcessing) {
         return __('PROCESSING')
