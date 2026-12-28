@@ -193,6 +193,125 @@ if exists:
 else:
 	profile.insert(set_name=PROFILE)
 
+# ── Extra test items: plain, barcode, batch, serial + batch ──────────────────
+PROJECT = values.get("project")
+BARCODE = "6220000000013"  # valid EAN-13
+
+
+def test_item(code, title, rate, **flags):
+	item = get_or_make(
+		"Item",
+		{"item_code": code},
+		item_code=code,
+		item_name=title,
+		item_group=leaf("Item Group"),
+		stock_uom=NOS,
+		is_stock_item=1,
+		**flags,
+	)
+	for pl in price_lists.values():
+		get_or_make(
+			"Item Price",
+			{"item_code": item, "price_list": pl, "uom": NOS},
+			item_code=item,
+			price_list=pl,
+			uom=NOS,
+			price_list_rate=rate,
+		)
+	return item
+
+
+def batch(item, batch_id):
+	return get_or_make("Batch", {"batch_id": batch_id, "item": item}, batch_id=batch_id, item=item)
+
+
+def receive(marker, item, rows):
+	"""Material Receipt, one time only: `marker` in the remarks stops a second entry."""
+	if frappe.db.exists("Stock Entry", {"docstatus": 1, "remarks": marker}):
+		return
+	common = {
+		"item_code": item,
+		"t_warehouse": warehouse,
+		"uom": NOS,
+		"stock_uom": NOS,
+		"conversion_factor": 1,
+		"cost_center": cost_center,
+		"project": PROJECT,
+	}
+	doc = frappe.get_doc(
+		{
+			"doctype": "Stock Entry",
+			"company": COMPANY,
+			"stock_entry_type": frappe.db.get_value("Stock Entry Type", {"purpose": "Material Receipt"}),
+			"purpose": "Material Receipt",
+			"project": PROJECT,
+			"remarks": marker,
+			"items": [{**common, **row} for row in rows],
+		}
+	)
+	doc.insert()
+	doc.submit()
+	print("received", item, doc.name)
+
+
+def serial_list(start, end):
+	return "\n".join(f"DEMO-SB-{i:04d}" for i in range(start, end + 1))
+
+
+plain = test_item("DEMO-PLAIN", "فلتر هواء - تجربة بدون تتبع", 150)
+receive("DEMO-SEED-PLAIN", plain, [{"qty": 20, "basic_rate": 100}])
+
+barcoded = test_item("DEMO-BARCODE", "بوجيه - تجربة باركود", 120)
+owner = frappe.db.get_value("Item Barcode", {"barcode": BARCODE}, "parent")
+if owner and owner != barcoded:
+	frappe.throw(f"Barcode {BARCODE} is already used by {owner}")
+if not owner:
+	doc = frappe.get_doc("Item", barcoded)
+	doc.append("barcodes", {"barcode": BARCODE})
+	doc.save()
+receive("DEMO-SEED-BARCODE", barcoded, [{"qty": 30, "basic_rate": 80}])
+
+# two batches, so the POS has to ask which one
+oil = test_item("DEMO-BATCH", "زيت محرك - تجربة باتش", 400, has_batch_no=1)
+receive(
+	"DEMO-SEED-BATCH",
+	oil,
+	[
+		{"qty": 10, "basic_rate": 300, "use_serial_batch_fields": 1, "batch_no": batch(oil, "DEMO-OIL-B01")},
+		{"qty": 8, "basic_rate": 300, "use_serial_batch_fields": 1, "batch_no": batch(oil, "DEMO-OIL-B02")},
+	],
+)
+
+pump = test_item("DEMO-SB", "طلمبة بنزين - تجربة سيريال وباتش", 1800, has_serial_no=1, has_batch_no=1)
+receive(
+	"DEMO-SEED-SB",
+	pump,
+	[
+		{
+			"qty": 3,
+			"basic_rate": 1300,
+			"use_serial_batch_fields": 1,
+			"batch_no": batch(pump, f"DEMO-PUMP-B0{n}"),
+			"serial_no": serial_list(start, start + 2),
+		}
+		for n, start in ((1, 1), (2, 4))
+	],
+)
+
 frappe.db.commit()
 frappe.clear_cache()
 print("\nDONE | company:", COMPANY, "| warehouse:", warehouse, "| POS Profile:", profile.name)
+
+print("\nTest items (stock in", warehouse + "):")
+for code in ("ALT-COR-01", plain, barcoded, oil, pump):
+	print("-", code, "|", frappe.db.get_value("Item", code, "item_name"))
+	print("    barcodes:", frappe.get_all("Item Barcode", {"parent": code}, pluck="barcode"))
+	print("    batches: ", frappe.get_all("Batch", {"item": code}, pluck="name"))
+	serial_nos = frappe.get_all(
+		"Serial No",
+		{"item_code": code, "warehouse": warehouse, "status": "Active"},
+		pluck="name",
+		order_by="name",
+	)
+	if serial_nos:
+		print(f"    serials:  {len(serial_nos)} available, from {serial_nos[0]} to {serial_nos[-1]}")

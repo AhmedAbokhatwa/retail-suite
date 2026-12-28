@@ -2,17 +2,21 @@
 <template>
   <div
     class="select-none cursor-pointer transition-all duration-300 overflow-hidden rounded-2xl shadow group relative"
-    :style="{ background: 'var(--card-bg)', color: 'var(--text-main)', border: '1px solid var(--card-border)' }"
+    :style="{
+      background: 'var(--card-bg)',
+      color: 'var(--text-main)',
+      border: '1px solid var(--card-border)',
+    }"
     :title="product.name"
     @click="handleClick"
   >
     <!-- Product Image -->
-    <div class="relative overflow-hidden" style="background: var(--item-bg);">
+    <div class="relative overflow-hidden" style="background: var(--item-bg)">
       <img
         :src="product.image"
         :alt="product.name"
         class="w-10/12 mx-auto h-24 sm:h-32 md:h-40 object-contain transition-transform duration-300 group-hover:scale-105"
-        style="padding: 4px;"
+        style="padding: 4px"
       />
       <!-- Stock Badge -->
       <div
@@ -45,7 +49,7 @@
           @click.stop="handleQuickAdd"
         >
           <PlusIcon class="w-3 h-3" />
-          {{ outOfStock ? __('Out of Stock') : __('Add to Cart') }}
+          {{ outOfStock ? __("Out of Stock") : __("Add to Cart") }}
         </button>
       </div>
 
@@ -60,23 +64,31 @@
           @click.stop="handleQuickAdd"
         >
           <PlusIcon class="w-4 h-4 inline mr-1" />
-          {{ __('Add to Cart') }}
+          {{ __("Add to Cart") }}
         </button>
       </div>
-
     </div>
 
-      <!-- Info Area -->
+    <!-- Info Area -->
     <div class="px-3 pt-2 pb-3" :style="{ background: 'var(--card-bg)' }">
       <!-- Serialized items: manage or scan straight from the card -->
       <div v-if="isSerialItem" class="flex gap-1 mb-2" @click.stop>
-        <button type="button" class="flex-1 py-1 rounded-lg text-xs font-bold" :style="{ border: '1px solid var(--card-border)', color: 'var(--text-main)' }"
-          @click="serialStore.openForProduct(basePayload())">
-          # {{ __('Serials') }}
+        <button
+          type="button"
+          class="flex-1 py-1 rounded-lg text-xs font-bold"
+          :style="{ border: '1px solid var(--card-border)', color: 'var(--text-main)' }"
+          @click="serialStore.openForProduct(basePayload())"
+        >
+          # {{ __("Serials") }}
         </button>
-        <button type="button" class="px-3 py-1 rounded-lg text-xs" :style="{ border: '1px solid var(--card-border)' }"
-          :title="__('Scan serial numbers')" @click="scanSerials">
-          📷
+        <button
+          type="button"
+          class="px-3 py-1 rounded-lg text-xs"
+          :style="{ border: '1px solid var(--card-border)' }"
+          :title="__('Scan serial numbers')"
+          @click="scanSerials"
+        >
+          <ScanBarcode :size="16" :stroke-width="2" />
         </button>
       </div>
 
@@ -100,8 +112,7 @@
         >
           {{ uom }}
         </button>
-
-       </div>
+      </div>
       <!-- Description -->
       <p
         v-if="product.description && product.description !== product.item_name"
@@ -119,7 +130,7 @@
             class="text-xs line-through"
             :style="{ color: 'var(--text-muted)' }"
           >
-            {{ formatPrice(currentUomInfo.original_rate)  }}
+            {{ formatPrice(currentUomInfo.original_rate) }}
           </p>
           <p
             class="font-bold text-sm"
@@ -133,8 +144,12 @@
           <span class="text-xs font-medium px-1.5 py-0.5 rounded" :style="qtyChipStyle">
             {{ availableQty }} {{ selectedUom }}
           </span>
-          <span v-if="isInCart" class="text-xs font-semibold" :style="{ color: 'var(--accent-green)' }">
-            ✓ {{ __('In Cart') }}
+          <span
+            v-if="isInCart"
+            class="text-xs font-semibold"
+            :style="{ color: 'var(--accent-green)' }"
+          >
+            ✓ {{ __("In Cart") }}
           </span>
         </div>
       </div>
@@ -159,160 +174,140 @@
       <LoadingSpinner class="w-6 h-6" />
     </div>
   </div>
-
 </template>
 <script setup>
-import { ref, computed} from 'vue'
-import { formatPrice } from '@/utils/formatters'
-import  PlusIcon from '@/components/icons/PlusIcon.svg';
-import LoadingSpinner from '../icons/LoadingSpinner.vue';
-import { useCartStore } from '@/stores/cart'
-import { useSerialStore } from '@/stores/serial'
-import { useProductsStore } from '@/stores/products'
+import { ScanBarcode } from "lucide-vue-next";
+import { ref, computed } from "vue";
+import { formatPrice } from "@/utils/formatters";
+import PlusIcon from "@/components/icons/PlusIcon.svg";
+import LoadingSpinner from "../icons/LoadingSpinner.vue";
+import { useCartStore } from "@/stores/cart";
+import { useSerialStore } from "@/stores/serial";
+import { useProductsStore } from "@/stores/products";
 
-
-const cartStore = useCartStore()
-const serialStore = useSerialStore()
+const cartStore = useCartStore();
+const serialStore = useSerialStore();
 
 const scanSerials = () => {
   if (serialStore.openForProduct(basePayload())) {
-    serialStore.camera = { item_code: props.product.item_code }
+    serialStore.openScanner();
   }
-}
+};
 const props = defineProps({
   product: { type: Object, required: true },
   isInCart: { type: Boolean, default: false },
   cartQuantity: { type: Number, default: 0 },
-  searchContext: { type: Object, default: () => ({}) }
-})
+  searchContext: { type: Object, default: () => ({}) },
+});
 
+const emit = defineEmits(["add-to-cart", "remove-from-cart", "view-details"]);
+const store = useProductsStore();
 
-const emit = defineEmits(['add-to-cart', 'remove-from-cart', 'view-details'])
-const store = useProductsStore()
-
-const isLoading = ref(false)
-const showBatchPicker = ref(false)
+const isLoading = ref(false);
 
 const selectedUom = ref(
   props.searchContext?.uom && props.searchContext?.barcode
     ? props.searchContext.uom
     : props.product.stock_uom
-)
+);
 
-const hasMultipleUoms = computed(() =>
-  props.product.uom_prices && Object.keys(props.product.uom_prices).length > 1
-)
+const hasMultipleUoms = computed(
+  () => props.product.uom_prices && Object.keys(props.product.uom_prices).length > 1
+);
 
-const currentUomInfo = computed(() =>
-  props.product.uom_prices?.[selectedUom.value] || {}
-)
+const currentUomInfo = computed(() => props.product.uom_prices?.[selectedUom.value] || {});
 
-const Rate = computed(() => currentUomInfo.value.rate || 0)
+const Rate = computed(() => currentUomInfo.value.rate || 0);
 
 const availableQty = computed(() => {
-  const cf = currentUomInfo.value.conversion_factor || 1
-  return Math.floor(props.product.actual_qty / cf)
-})
+  const cf = currentUomInfo.value.conversion_factor || 1;
+  return Math.floor(props.product.actual_qty / cf);
+});
 
 const selectUom = (uom) => {
-  selectedUom.value = uom
-}
+  selectedUom.value = uom;
+};
 
 const activeUomStyle = {
-  background: 'rgba(16,185,129,0.12)',
-  color: '#0F6E56',
-  borderColor: '#1D9E75',
-}
+  background: "rgba(16,185,129,0.12)",
+  color: "#0F6E56",
+  borderColor: "#1D9E75",
+};
 const inactiveUomStyle = {
-  background: 'transparent',
-  color: 'var(--text-muted)',
-  borderColor: 'var(--card-border)',
-}
-
+  background: "transparent",
+  color: "var(--text-muted)",
+  borderColor: "var(--card-border)",
+};
 
 const stockLabel = computed(() => {
-  const qty = props.product.actual_qty
-  if (qty === undefined || qty === null) return ''
-  if (qty <= 0) return 'Out of stock'
-  if (qty <= 5) return 'Limited quantity'
-  return 'Available'
-})
+  const qty = props.product.actual_qty;
+  if (qty === undefined || qty === null) return "";
+  if (qty <= 0) return "Out of stock";
+  if (qty <= 5) return "Limited quantity";
+  return "Available";
+});
 
-const discounted = computed(() =>
-  currentUomInfo.value.discount_percentage > 0 || currentUomInfo.value.discount_amount > 0
-)
+const discounted = computed(
+  () => currentUomInfo.value.discount_percentage > 0 || currentUomInfo.value.discount_amount > 0
+);
 
 const discountPercentage = computed(() => {
-  return currentUomInfo.value.discount_percentage || 0
-})
+  return currentUomInfo.value.discount_percentage || 0;
+});
 
 const discountAmount = computed(() => {
-  return currentUomInfo.value.discount_amount || 0
-})
+  return currentUomInfo.value.discount_amount || 0;
+});
 const cartQtyForCurrentUom = computed(() =>
   cartStore.getProductQuantity(props.product.item_code, selectedUom.value)
-)
+);
 
-const outOfStock = computed(() =>
-  availableQty.value <= 0 || cartQtyForCurrentUom.value >= availableQty.value
-)
+const outOfStock = computed(
+  () => availableQty.value <= 0 || cartQtyForCurrentUom.value >= availableQty.value
+);
 
 const stockBadgeStyle = computed(() => {
-  const qty = availableQty.value
-  if (qty === undefined || qty === null) return { display: 'none' }
-  if (qty <= 0) return { background: 'rgba(239,68,68,0.15)', color: '#ef4444' }
-  if (qty <= 5) return { background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }
-  return { background: 'rgba(16,185,129,0.15)', color: '#10b981' }
-})
+  const qty = availableQty.value;
+  if (qty === undefined || qty === null) return { display: "none" };
+  if (qty <= 0) return { background: "rgba(239,68,68,0.15)", color: "#ef4444" };
+  if (qty <= 5) return { background: "rgba(245,158,11,0.15)", color: "#f59e0b" };
+  return { background: "rgba(16,185,129,0.15)", color: "#10b981" };
+});
 
 const qtyChipStyle = computed(() => {
-  const qty = availableQty.value
-  if (qty === undefined || qty === null) return {}
-  if (qty <= 0) return { background: 'rgba(239,68,68,0.1)', color: '#ef4444' }
-  if (qty <= 5) return { background: 'rgba(245,158,11,0.1)', color: '#f59e0b' }
-  return { background: 'rgba(16,185,129,0.1)', color: '#10b981' }
-})
+  const qty = availableQty.value;
+  if (qty === undefined || qty === null) return {};
+  if (qty <= 0) return { background: "rgba(239,68,68,0.1)", color: "#ef4444" };
+  if (qty <= 5) return { background: "rgba(245,158,11,0.1)", color: "#f59e0b" };
+  return { background: "rgba(16,185,129,0.1)", color: "#10b981" };
+});
 
-const handleClick = () => emit('view-details', props.product)
+const handleClick = () => emit("view-details", props.product);
 
-
-const isSerialItem = computed(() => !!props.product.has_serial_no)
-const isBatchItem  = computed(() => !!props.product.has_batch_no)
+const isSerialItem = computed(() => !!props.product.has_serial_no);
 
 const handleQuickAdd = async () => {
-  if (isLoading.value || outOfStock.value) return
-  isLoading.value = true
+  if (isLoading.value || outOfStock.value) return;
+  isLoading.value = true;
 
   try {
-
     if (isSerialItem.value) {
-      serialStore.openForProduct(basePayload())
-      return
+      serialStore.openForProduct(basePayload());
+      return;
     }
 
-    if (isBatchItem.value) {
-      const batches = props.product.batch_no_data || []
-      if (batches.length === 1) {
-        emit('add-to-cart', { ...basePayload(), batch_no: batches[0].batch_no })
-      } else {
-        showBatchPicker.value = true
-      }
-      return
-    }
-
-    emit('add-to-cart', basePayload())
-
+    emit("add-to-cart", basePayload());
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
   }
-}
+};
 
 const basePayload = () => ({
   ...props.product,
   uom: selectedUom.value,
   rate: Rate.value,
   conversion_factor: currentUomInfo.value.conversion_factor || 1,
-})
+});
 </script>
 
 <style scoped>
