@@ -4,7 +4,7 @@
     :style="{
       background: 'var(--item-bg)',
       color: 'var(--text-main)',
-      border: '1px solid var(--item-border)'
+      border: '1px solid var(--item-border)',
     }"
     :class="{ 'animate-pulse': isUpdating }"
   >
@@ -20,8 +20,7 @@
 
     <!-- Product Info -->
     <div class="flex-grow min-w-0">
-      <div  class="flex flex-col">
-
+      <div class="flex flex-col">
         <!-- Product Name -->
         <h5
           class="text-sm font-medium truncate leading-tight"
@@ -36,12 +35,14 @@
           v-if="item.has_serial_no && !readonly"
           type="button"
           class="text-xs font-semibold px-2 py-0.5 rounded mt-0.5 w-fit"
-          :style="serialDone
-            ? { background: 'rgba(16,185,129,0.12)', color: '#10b981' }
-            : { background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }"
-          @click.stop="serialStore.open(item.item_code, item.uom)"
+          :style="
+            serialDone
+              ? { background: 'rgba(16,185,129,0.12)', color: '#10b981' }
+              : { background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }
+          "
+          @click.stop="serialStore.open(item)"
         >
-          {{ __('Serials') }} {{ item.serials.length }}/{{ cartStore.requiredSerials(item) }}
+          {{ __("Serials") }} {{ item.serials.length }}/{{ cartStore.requiredSerials(item) }}
         </button>
         <span
           v-if="item.serial_no"
@@ -86,7 +87,7 @@
 
         <!-- Item Total -->
         <p class="text-xs mt-1" :style="{ color: 'var(--text-muted)' }" dir="ltr">
-          {{ __('Total') }}:
+          {{ __("Total") }}:
           <span class="font-semibold" :style="{ color: 'var(--primary-600)' }">
             {{ formatPrice(itemTotal) }}
           </span>
@@ -97,14 +98,13 @@
     <!-- Quantity Controls -->
     <div class="py-1 ml-2 flex-shrink-0">
       <div class="w-28 grid grid-cols-3 gap-1">
-
         <!-- Decrease Button -->
         <button
           @click="decreaseQuantity"
           class="rounded-lg text-center py-1 focus:outline-none transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           :style="{
             background: 'var(--input-border)',
-            color: 'var(--text-main)'
+            color: 'var(--text-main)',
           }"
           :disabled="isUpdating || isSerialItem"
           :title="__('Decrease  Quantity')"
@@ -127,10 +127,12 @@
             :style="{
               background: 'var(--input-bg)',
               color: 'var(--text-main)',
-              border: hasError ? '1px solid var(--warning-border)' : '1px solid var(--input-border)'
+              border: hasError
+                ? '1px solid var(--warning-border)'
+                : '1px solid var(--input-border)',
             }"
             :disabled="isUpdating || isSerialItem"
-          >
+          />
           <!-- Error indicator -->
           <div
             v-if="hasError"
@@ -145,7 +147,7 @@
           class="rounded-lg text-center py-1 focus:outline-none transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           :style="{
             background: 'var(--input-border)',
-            color: 'var(--text-main)'
+            color: 'var(--text-main)',
           }"
           :disabled="isUpdating || item.qty >= 999 || isSerialItem"
           :title="__('Increase  Quantity')"
@@ -160,7 +162,7 @@
         class="w-full mt-1 text-xs rounded px-2 py-1 transition-colors duration-200 focus:outline-none"
         :style="{
           color: 'var(--warning-border)',
-          background: 'transparent'
+          background: 'transparent',
         }"
         @mouseover="$event.currentTarget.style.background = 'var(--warning-bg)'"
         @mouseleave="$event.currentTarget.style.background = 'transparent'"
@@ -168,7 +170,7 @@
         :title="__('Remove this {0} from cart?', { 0: props.item.item_name })"
       >
         <TrashIcon class="w-3 h-3 inline mr-1" />
-        {{ __('Remove') }}
+        {{ __("Remove") }}
       </button>
     </div>
 
@@ -182,242 +184,237 @@
 </template>
 
 <script setup>
-import { useCartStore } from '@/stores/cart'
-import { useSerialStore } from '@/stores/serial'
-import { ref, computed, watch } from 'vue'
-import PlusIcon from '@/components/icons/PlusIcon.svg'
-import MinusIcon from '@/components/icons/MinusIcon.svg'
-import TrashIcon from '@/components/icons/TrashIcon.svg'
-import ImageIcon from '@/components/icons/ImageIcon.svg'
-import {formatPrice} from '@/utils/formatters'
-import { useSettingsStore } from '@/stores/settings'
-import { useConfirm } from '@/composables/useConfirm'
+import { useCartStore } from "@/stores/cart";
+import { useSerialStore } from "@/stores/serial";
+import { ref, computed, watch } from "vue";
+import PlusIcon from "@/components/icons/PlusIcon.svg";
+import MinusIcon from "@/components/icons/MinusIcon.svg";
+import TrashIcon from "@/components/icons/TrashIcon.svg";
+import ImageIcon from "@/components/icons/ImageIcon.svg";
+import { formatPrice } from "@/utils/formatters";
+import { useSettingsStore } from "@/stores/settings";
+import { useConfirm } from "@/composables/useConfirm";
 
 const props = defineProps({
   mode: {
     type: String,
-    default: 'sale', // 'sale' or 'return'
-    validator: (value) => ['sale', 'return'].includes(value)
+    default: "sale", // 'sale' or 'return'
+    validator: (value) => ["sale", "return"].includes(value),
   },
   item: {
     type: Object,
     required: true,
     validator: (item) => {
-      return item.item_code && item.item_name && item.rate && item.qty
-    }
-  }
-})
+      return item.item_code && item.item_name && item.rate && item.qty;
+    },
+  },
+});
 
-const emit = defineEmits(['update-quantity', 'remove-item', 'quantity-error'])
+const emit = defineEmits(["update-quantity", "remove-item", "quantity-error"]);
 
-const { confirm } = useConfirm()
-const settingsStore = useSettingsStore()
+const { confirm } = useConfirm();
+const settingsStore = useSettingsStore();
 
-
-const settings = computed(() => settingsStore.settings)
+const settings = computed(() => settingsStore.settings);
 const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
-const isUpdating = ref(false)
-const hasError = ref(false)
-const displayQuantity = ref(props.item.qty)
-const pendingQuantity = ref(props.item.qty)
+  return settings.value?.appearance?.primaryColor || "#06b6d4";
+});
+const isUpdating = ref(false);
+const hasError = ref(false);
+const displayQuantity = ref(props.item.qty);
+const pendingQuantity = ref(props.item.qty);
 
 // old style lines (returns) have a fixed quantity, serialized lines do not
-const isSerialItem = computed(() => !!props.item.serial_no && !props.item.has_serial_no)
+const isSerialItem = computed(() => !!props.item.serial_no && !props.item.has_serial_no);
 
-const cartStore = useCartStore()
-const serialStore = useSerialStore()
-const serialDone = computed(() => props.item.serials?.length === cartStore.requiredSerials(props.item))
+const cartStore = useCartStore();
+const serialStore = useSerialStore();
+const serialDone = computed(
+  () => props.item.serials?.length === cartStore.requiredSerials(props.item)
+);
 const serialPreview = computed(() => {
-  const list = (props.item.serial_no || '').split('\n')
-  return list.length > 1 ? `${list.at(-1)} (+${list.length - 1})` : list[0]
-})
+  const list = (props.item.serial_no || "").split("\n");
+  return list.length > 1 ? `${list.at(-1)} (+${list.length - 1})` : list[0];
+});
 
 // Computed properties
 const itemTotal = computed(() => {
-  return props.item.rate * props.item.qty
-})
+  return props.item.rate * props.item.qty;
+});
 
 watch(
   () => props.item.qty,
   (newQty) => {
-    displayQuantity.value = newQty
-    pendingQuantity.value = newQty
+    displayQuantity.value = newQty;
+    pendingQuantity.value = newQty;
   }
-)
+);
 
 const increaseQuantity = () => {
-
   if (isSerialItem.value) {
-    window.$toast?.warning(__('Serial items cannot have quantity more than 1'))
-    return
+    window.$toast?.warning(__("Serial items cannot have quantity more than 1"));
+    return;
   }
 
-  let newQty = props.item.qty
+  let newQty = props.item.qty;
 
-  if (props.mode === 'return') {
+  if (props.mode === "return") {
     if (newQty < props.item.originalQuantity) {
-      newQty -= 1
+      newQty -= 1;
     } else {
-      window.$toast?.warning(__('You cannot return more than original quantity'))
+      window.$toast?.warning(__("You cannot return more than original quantity"));
     }
   } else {
-    const cf = props.item.conversion_factor || 1
-    const availableQty = Math.floor((props.item.actual_qty || 0) / cf)
+    const cf = props.item.conversion_factor || 1;
+    const availableQty = Math.floor((props.item.actual_qty || 0) / cf);
 
     if (newQty >= availableQty) {
-      window.$toast?.warning(__('Quantity exceeds available stock'))
-      return
+      window.$toast?.warning(__("Quantity exceeds available stock"));
+      return;
     }
-    newQty += 1
+    newQty += 1;
   }
 
-  emit('update-quantity', props.item, newQty, props.mode)
-}
+  emit("update-quantity", props.item, newQty, props.mode);
+};
 
 const decreaseQuantity = () => {
-
   if (isSerialItem.value) {
-    emit('remove-item', props.item)
-    return
+    emit("remove-item", props.item);
+    return;
   }
 
-  let newQty = props.item.qty
-  if (props.mode === 'return') {
-
+  let newQty = props.item.qty;
+  if (props.mode === "return") {
     if (newQty < -1) {
-      newQty += 1
+      newQty += 1;
     } else {
-      if (window.$toast) window.$toast.info(__('Can not reduce Quantity below 1 Quantity'))
+      if (window.$toast) window.$toast.info(__("Can not reduce Quantity below 1 Quantity"));
     }
   } else {
     if (newQty > 1) {
-      newQty -= 1
+      newQty -= 1;
     } else {
-      emit('remove-item', props.item)
-      return
+      emit("remove-item", props.item);
+      return;
     }
   }
 
-  emit('update-quantity', props.item, newQty)
-}
+  emit("update-quantity", props.item, newQty);
+};
 
 const handleQuantityInput = (event) => {
-  const value = parseInt(event.target.value) || 0
-  displayQuantity.value = value
+  const value = parseInt(event.target.value) || 0;
+  displayQuantity.value = value;
 
   // Validate
-  hasError.value = value < 1 || value > 999
+  hasError.value = value < 1 || value > 999;
 
   if (!hasError.value) {
-    pendingQuantity.value = value
+    pendingQuantity.value = value;
   }
-}
+};
 
 const handleQuantityBlur = async () => {
   if (hasError.value) {
-    resetQuantity()
-    return
+    resetQuantity();
+    return;
   }
 
   if (pendingQuantity.value !== props.item.qty) {
     // ← تحقق من الـ stock
-    const cf = props.item.conversion_factor || 1
-    const availableQty = Math.floor((props.item.actual_qty || 0) / cf)
+    const cf = props.item.conversion_factor || 1;
+    const availableQty = Math.floor((props.item.actual_qty || 0) / cf);
 
     if (pendingQuantity.value > availableQty) {
-      window.$toast?.warning(__('Quantity exceeds available stock'))
-      resetQuantity()
-      return
+      window.$toast?.warning(__("Quantity exceeds available stock"));
+      resetQuantity();
+      return;
     }
 
-    await updateQuantity(pendingQuantity.value)
+    await updateQuantity(pendingQuantity.value);
   }
-}
-  // Handle enter key on quantity input
-  const handleQuantityEnter = async (event) => {
-    event.target.blur() // This will trigger handleQuantityBlur
-  }
+};
+// Handle enter key on quantity input
+const handleQuantityEnter = async (event) => {
+  event.target.blur(); // This will trigger handleQuantityBlur
+};
 
-  // Reset quantity to current value
-  const resetQuantity = () => {
-    displayQuantity.value = props.item.qty
-    pendingQuantity.value = props.item.qty
-    hasError.value = false
-  }
+// Reset quantity to current value
+const resetQuantity = () => {
+  displayQuantity.value = props.item.qty;
+  pendingQuantity.value = props.item.qty;
+  hasError.value = false;
+};
 
 // Update quantity with validation
 const updateQuantity = async (newQuantity) => {
-  if (isUpdating.value) return
+  if (isUpdating.value) return;
 
-  const isReturnMode = props.mode === 'return'
-  console.log('🟢 updateQuantity fired', props.mode, props.item.item_code, newQuantity)
+  const isReturnMode = props.mode === "return";
+  console.log("🟢 updateQuantity fired", props.mode, props.item.item_code, newQuantity);
 
   //  Validate quantity range
   if (!isReturnMode && (newQuantity < 1 || newQuantity > 999 || isNaN(newQuantity))) {
-    emit('quantity-error', 'Quantity must be between 1 and 999')
-    resetQuantity()
-    return
+    emit("quantity-error", "Quantity must be between 1 and 999");
+    resetQuantity();
+    return;
   }
 
   //  In return mode, allow negative but still reasonable range
   if (isReturnMode && (newQuantity > -1 || isNaN(newQuantity))) {
-    emit('quantity-error', 'Return quantity must be between -1 and -999')
-    resetQuantity()
-    return
+    emit("quantity-error", "Return quantity must be between -1 and -999");
+    resetQuantity();
+    return;
   }
 
+  if (newQuantity === props.item.qty) return; // No change needed
 
-  if (newQuantity === props.item.qty) return // No change needed
-
-  isUpdating.value = true
-  hasError.value = false
+  isUpdating.value = true;
+  hasError.value = false;
 
   try {
-    emit('update-quantity', props.item, newQuantity, props.mode)
+    emit("update-quantity", props.item, newQuantity, props.mode);
 
-    await new Promise(resolve => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 200));
   } catch (error) {
-    console.error('Failed to update quantity:', error)
-    emit('quantity-error', 'Failed to update quantity')
-    resetQuantity()
+    console.error("Failed to update quantity:", error);
+    emit("quantity-error", "Failed to update quantity");
+    resetQuantity();
   } finally {
-    isUpdating.value = false
+    isUpdating.value = false;
   }
-}
+};
 
+// Handle remove item
+const handleRemove = async () => {
+  console.log("! Removed");
+  if (isUpdating.value) return;
 
-  // Handle remove item
-  const handleRemove = async () => {
-    console.log("! Removed")
-    if (isUpdating.value) return
-
-    // Show confirmation for expensive items
-    if (itemTotal.value > 50000) {
-      const confirmed = await confirm({
-        type: 'delete',
-        title: 'Remove Item',
-        message: __(`Remove this ${0} from cart?`,[props.item.item_name]),
-        confirmLabel: 'Remove Item',
-      })
-      if (!confirmed) return
-
-    }
-
-    isUpdating.value = true
-
-    try {
-      // Simulate async operation
-      await new Promise(resolve => setTimeout(resolve, 300))
-
-      emit('remove-item', props.item)
-    } catch (error) {
-      console.error('Failed to remove item:', error)
-    } finally {
-      isUpdating.value = false
-    }
+  // Show confirmation for expensive items
+  if (itemTotal.value > 50000) {
+    const confirmed = await confirm({
+      type: "delete",
+      title: "Remove Item",
+      message: __(`Remove this ${0} from cart?`, [props.item.item_name]),
+      confirmLabel: "Remove Item",
+    });
+    if (!confirmed) return;
   }
+
+  isUpdating.value = true;
+
+  try {
+    // Simulate async operation
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    emit("remove-item", props.item);
+  } catch (error) {
+    console.error("Failed to remove item:", error);
+  } finally {
+    isUpdating.value = false;
+  }
+};
 </script>
 
 <style scoped>
@@ -515,7 +512,8 @@ input:focus {
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {

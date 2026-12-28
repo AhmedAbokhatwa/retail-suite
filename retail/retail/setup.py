@@ -553,22 +553,10 @@ def get_custom_fields():
 				"description": "Send invoice to submit after printing",
 			},
 			{
-				"fieldname": "posa_search_serial_no",
-				"label": "Search by Serial Number",
-				"fieldtype": "Check",
-				"insert_after": "posa_allow_submissions_in_background_job",
-			},
-			{
-				"fieldname": "posa_search_batch_no",
-				"label": "Search by Batch Number",
-				"fieldtype": "Check",
-				"insert_after": "posa_search_serial_no",
-			},
-			{
 				"fieldname": "posa_tax_inclusive",
 				"label": "Tax Inclusive",
 				"fieldtype": "Check",
-				"insert_after": "posa_search_batch_no",
+				"insert_after": "posa_allow_submissions_in_background_job",
 				"default": "1",
 			},
 			{
