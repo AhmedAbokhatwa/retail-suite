@@ -638,6 +638,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, toRaw } from 'vue'
 import {
   Settings, Save, X, Store, Receipt, BadgePercent, Palette, Volume2,
@@ -672,7 +673,7 @@ const isSaving       = ref(false)
 const activeCategory = ref('store')
 
 const settings     = computed(() => settingsStore.settings)
-const primaryColor = computed(() => settings.value?.appearance?.primaryColor || '#06b6d4')
+const { primaryColor } = useAppearance()
 
 // ── Language selector ──
 const isOpen = ref(false)

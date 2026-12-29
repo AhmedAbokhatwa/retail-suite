@@ -59,13 +59,12 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
+const { primaryColor } = useAppearance()
 import { ref } from 'vue'
 
 const hover = ref(false)
 
-const props = defineProps({
-  primaryColor: { type: String, default: '#06b6d4' }
-})
 
 defineEmits(['open'])
 </script>

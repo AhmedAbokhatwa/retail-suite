@@ -121,6 +121,7 @@
   </div>
 </template>
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, onMounted } from 'vue'
 import { useReceipt } from '@/composables/useReceipt'
 import { useRoute } from 'vue-router'
@@ -132,9 +133,7 @@ const receipt = ref(null)  // ← ref مش عادي
 
 const { formatPrice } = useReceipt()
 
-const primaryColor = computed(() =>
-  getComputedStyle(document.documentElement).getPropertyValue('--primary-500').trim() || '#4f46e5'
-)
+const { primaryColor } = useAppearance()
 
 // ← receipt.value مش receipt مباشرة
 const changeAmount = computed(() =>

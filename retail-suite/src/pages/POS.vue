@@ -83,7 +83,6 @@
       !showOpenShiftModal &&
       !missingPosProfile
     "
-    :primary-color="primaryColor"
     @open="showShiftModal = true"
   />
 
@@ -130,6 +129,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import {
   Avatar,
   Button,
@@ -212,9 +212,7 @@ const handleShiftOpened = async () => {
 // Dark Mode from Settings Store
 const settings = computed(() => settingsStore.settings);
 const isDark = computed(() => settingsStore.settings.appearance.theme === "dark");
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || "#06b6d4";
-});
+const { primaryColor } = useAppearance()
 // Handle menu change
 const handleMenuChange = (menu) => {
   switch (menu) {

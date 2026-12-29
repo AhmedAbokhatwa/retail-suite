@@ -155,6 +155,7 @@
   </aside>
 </template>
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { useSettingsStore } from '@/stores/settings'
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import PosIcon from '@/components/icons/PosIcon.svg'
@@ -179,9 +180,7 @@ const settingsStore = useSettingsStore()
 
 const settings = computed(() => settingsStore.settings)
 
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const theme = computed(() => {
   return settings.value?.appearance?.theme || 'light'

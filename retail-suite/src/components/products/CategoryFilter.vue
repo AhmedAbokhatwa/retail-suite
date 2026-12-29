@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 
 import { computed, watch } from 'vue'
 import { useProductsStore } from '@/stores/products'
@@ -33,9 +34,7 @@ defineProps({
 })
 const settingsStore = useSettingsStore()
 const settings = computed(() => settingsStore.settings)
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 const emit = defineEmits(['update:modelValue'])
 const productsStore = useProductsStore()
 const categories = computed(() => {

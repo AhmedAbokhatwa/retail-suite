@@ -164,6 +164,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { Coins, Wifi, FileText } from "lucide-vue-next";
 import { useShiftStore } from "@/stores/shift";
@@ -207,9 +208,7 @@ const serialStore = useSerialStore();
 
 const currentShift = computed(() => shiftStore.currentShift);
 const isDark = computed(() => settingsStore.settings.appearance.theme === "dark");
-const primaryColor = computed(() => {
-  return settingsStore.settings.value?.appearance?.primaryColor || "#06b6d4";
-});
+const { primaryColor } = useAppearance()
 
 const updateShiftDuration = () => {
   if (shiftStore.isShiftOpen && currentShift.value) {

@@ -140,10 +140,10 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed } from 'vue'
 import { formatPrice, formatDate } from '@/utils/formatters'
 import { __ } from '@/i18n/index'
-import { useSettingsStore } from '@/stores/settings'
 
 const props = defineProps({
   invoices:   { type: Array, default: () => [] },
@@ -153,10 +153,7 @@ const props = defineProps({
 
 defineEmits(['select', 'process-return'])
 
-const settingsStore = useSettingsStore()
-const primaryColor = computed(() => {
-  return settingsStore.settings.appearance.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const search = ref('')
 

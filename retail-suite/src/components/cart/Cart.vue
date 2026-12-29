@@ -175,6 +175,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import CartIcon  from '@/components/icons/CartIcon.svg'
 import TrashIcon from '@/components/icons/TrashIcon.svg'
 import { ref, computed, nextTick, watch } from 'vue'
@@ -189,7 +190,6 @@ import PaymentsList       from './PaymentsList.vue'
 import { formatDate }     from '../../utils/formatters'
 import { useCartStore }   from '@/stores/cart'
 import { useShiftStore }  from '@/stores/shift'
-import { useSettingsStore } from '@/stores/settings'
 import { useConfirm }     from '@/composables/useConfirm'
 import { __ }             from '@/i18n/index'
 import { ShoppingCart, FileText, Undo2 } from 'lucide-vue-next'
@@ -209,12 +209,9 @@ const emit = defineEmits(['submit', 'cart-cleared', 'item-removed', 'clear-invoi
 ────────────────────────────────────────────────────────── */
 const cartStore     = useCartStore()
 const shiftStore    = useShiftStore()
-const settingsStore = useSettingsStore()
 const { confirm }   = useConfirm()
 
-const primaryColor = computed(() =>
-  settingsStore.settings?.appearance?.primaryColor || '#06b6d4'
-)
+const { primaryColor } = useAppearance()
 
 const availablePaymentModes = computed(() =>
   shiftStore.pos_profile?.payments?.map(p => p.mode_of_payment) || ['Cash']

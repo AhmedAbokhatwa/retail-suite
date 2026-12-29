@@ -352,6 +352,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useCartStore } from '@/stores/cart'
 import { useShiftStore } from '@/stores/shift'
@@ -409,9 +410,7 @@ watch(totalPaid, (val) => {
 
 const settingsStore = useSettingsStore()
 const settings = computed(() => settingsStore.settings)
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const cartStore = useCartStore()
 const cashInput = ref(null)

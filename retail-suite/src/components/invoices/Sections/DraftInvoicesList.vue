@@ -157,10 +157,10 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed } from 'vue'
 import { formatPrice } from '@/utils/formatters'
 import { __ } from '@/i18n/index'
-import { useSettingsStore } from '@/stores/settings'
 import { FileText } from 'lucide-vue-next'
 import StatsCard from '@/layout/StatsCard.vue'
 const props = defineProps({
@@ -172,10 +172,7 @@ const props = defineProps({
 defineEmits(['toggle', 'open-invoice', 'delete-draft'])
 
 
-const settingsStore = useSettingsStore()
-const primaryColor = computed(() => {
-  return settingsStore.settings.appearance.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const search = ref('')
 

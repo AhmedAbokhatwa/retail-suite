@@ -179,19 +179,18 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, watch } from "vue";
 import { call } from "frappe-ui";
 import { __ } from "@/i18n/index";
 import { useCartStore } from "@/stores/cart";
 import { useSerialStore } from "@/stores/serial";
-import { useSettingsStore } from "@/stores/settings";
 import ScanResult from "@/components/serial/ScanResult.vue";
 
 const API = "retail.retail.api.serial.";
 const cartStore = useCartStore();
 const serialStore = useSerialStore();
-const settingsStore = useSettingsStore();
-const primaryColor = computed(() => settingsStore.settings?.appearance?.primaryColor || "#06b6d4");
+const { primaryColor } = useAppearance()
 
 const divider = { borderBottom: "1px solid var(--card-border)" };
 const muted = { color: "var(--text-muted)" };

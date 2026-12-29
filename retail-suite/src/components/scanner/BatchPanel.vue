@@ -34,16 +34,15 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { computed } from "vue";
 import { __ } from "@/i18n/index";
 import { useCartStore } from "@/stores/cart";
-import { useSettingsStore } from "@/stores/settings";
 import { useSerialStore } from "@/stores/serial";
 
 const cartStore = useCartStore();
-const settingsStore = useSettingsStore();
 const serialStore = useSerialStore();
-const primaryColor = computed(() => settingsStore.settings?.appearance?.primaryColor || "#06b6d4");
+const { primaryColor } = useAppearance()
 const product = computed(() => cartStore.pendingBatch);
 
 const close = () => serialStore.finishBatch();

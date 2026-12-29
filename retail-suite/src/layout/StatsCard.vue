@@ -35,6 +35,7 @@
 
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import * as Icons from 'lucide-vue-next'
 import {computed} from 'vue'
 import InvoiceLogo from '@/components/icons/InvoiceIcon.svg'
@@ -54,9 +55,7 @@ const settingsStore = useSettingsStore()
 const settings = computed(() => settingsStore.settings)
 const isDark    = computed(() => settings.value?.appearance?.theme !== 'light')
 const iconComponent = computed(() => Icons[props.icon])
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
     const iconClass = () => {
 

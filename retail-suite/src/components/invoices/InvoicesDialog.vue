@@ -135,6 +135,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, watch, onMounted, nextTick, toRaw } from 'vue'
 import { FileText, X, RotateCcw, ChevronRight } from 'lucide-vue-next'
 import DraftInvoicesList from './Sections/DraftInvoicesList.vue'
@@ -142,7 +143,6 @@ import ReturnInvoicesList from './Sections/ReturnInvoicesList.vue'
 import { useInvoicesStore } from '@/stores/invoices'
 import { useShiftStore } from '@/stores/shift'
 import { useCartStore } from '@/stores/cart'
-import { useSettingsStore } from '@/stores/settings'
 import { __ } from '@/i18n/index'
 import { createDocumentResource } from 'frappe-ui'
 // ─────────────────────────────────────────────────────────
@@ -160,14 +160,11 @@ const emit = defineEmits(['close', 'open-invoice', 'delete-draft', 'select-retur
 const invoicesStore = useInvoicesStore()
 const shiftStore     = useShiftStore()
 const cartStore      = useCartStore()
-const settingsStore  = useSettingsStore()
 
 // ─────────────────────────────────────────────────────────
 // THEME
 // ─────────────────────────────────────────────────────────
-const primaryColor = computed(() => {
-  return settingsStore.settings.appearance.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 // Soft tinted background for the active nav item (approx 12% opacity)
 const primaryColorSoft = computed(() => {

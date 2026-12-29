@@ -108,23 +108,20 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed } from 'vue'
 import { useCartStore }     from '@/stores/cart'
-import { useSettingsStore } from '@/stores/settings'
 import { formatPrice }      from '../../utils/formatters'
 import { __ }               from '@/i18n/index'
 
 const emit = defineEmits(['discount-changed'])
 
 const cartStore     = useCartStore()
-const settingsStore = useSettingsStore()
 
 const show     = computed(() => !cartStore.isReturnMode)
 const expanded = ref(false)
 
-const primaryColor = computed(() =>
-  settingsStore.settings?.appearance?.primaryColor || '#06b6d4'
-)
+const { primaryColor } = useAppearance()
 
 const discountOnOptions = [
   { value: 'Net Total',   label: __('Net Total')   },

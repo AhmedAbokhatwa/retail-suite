@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 
 import { onMounted, computed } from 'vue'
 import { useProductsStore } from '@/stores/products'
@@ -71,9 +72,7 @@ import { storeToRefs } from 'pinia'
 import { useSettingsStore } from '@/stores/settings'
 const settingsStore = useSettingsStore()
 const settings = computed(() => settingsStore.settings)
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 defineProps({
   selectedPriceList: { type: String, default: '' },

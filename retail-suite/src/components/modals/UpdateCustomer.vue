@@ -242,6 +242,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, watch, computed, nextTick } from 'vue'
 import { useToast } from 'vue-toastification'
 import { call, createListResource, createDocumentResource } from 'frappe-ui'
@@ -261,7 +262,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'customer-added', 'customer-updated', 'clickOutside'])
 
 const isDark = computed(() => settingsStore.settings?.appearance?.theme === 'dark')
-const primaryColor = computed(() => settingsStore.settings?.appearance?.primaryColor || '#06b6d4')
+const { primaryColor } = useAppearance()
 const internalDialog     = ref(props.modelValue)
 const saving             = ref(false)
 const customerName       = ref(props.customerId)

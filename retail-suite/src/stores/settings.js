@@ -1,4 +1,5 @@
 // stores/settings.js
+import { DEFAULT_PRIMARY_COLOR } from '@/constants/appearance'
 import { defineStore } from "pinia";
 import { reactive, watch, toRaw } from "vue";
 import { useShiftStore } from "./shift";
@@ -90,7 +91,7 @@ export const useSettingsStore = defineStore("settings", () => {
     },
     appearance: {
       theme:        "light",
-      primaryColor: "#06b6d4",
+      primaryColor: DEFAULT_PRIMARY_COLOR,
     },
     printer: {
       printerIP:      "",
@@ -129,7 +130,7 @@ const syncPOSSettings = (p) => {
 
     // Appearance
     settings.appearance.theme        = p.posa_theme         || "light";
-    settings.appearance.primaryColor = p.posa_primary_color || "#06b6d4";
+    settings.appearance.primaryColor = p.posa_primary_color || DEFAULT_PRIMARY_COLOR;
 
     // Pricing
     settings.pricing.price_list = p.selling_price_list  || "";

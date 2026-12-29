@@ -458,6 +458,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, computed, watch, onMounted, h, toRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { Avatar, Button, Dialog, createDocumentResource, call } from 'frappe-ui'
@@ -488,7 +489,7 @@ const isDark       = useDark({ selector: 'html', attribute: 'class', valueDark: 
 
 const currencyCode = settingsStore?.settings?.pricing?.currency || 'USD'
 const locale       = settingsStore?.settings?.system?.language || 'en'
-const primaryColor = computed(() => settingsStore?.settings?.appearance?.primaryColor || '#06b6d4')
+const { primaryColor } = useAppearance()
 
 // ── State ──
 const shift               = ref(null)

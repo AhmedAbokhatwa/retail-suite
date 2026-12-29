@@ -574,6 +574,7 @@
   <OpenShiftModal v-if="showOpeningVoucherDialog" @opened="showOpeningVoucherDialog = false" />
 </template>
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import Customer from '@/components/cart/CustomerSection.vue'
 import { FileText } from 'lucide-vue-next'
 import { useShiftStore } from '@/stores/shift'
@@ -603,9 +604,7 @@ const shiftStore = useShiftStore()
 const settingsStore = useSettingsStore()
 
 const settings = computed(() => settingsStore.settings)
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const { isShiftOpen } = storeToRefs(shiftStore)
 

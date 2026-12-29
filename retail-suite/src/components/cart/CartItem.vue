@@ -184,6 +184,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { useCartStore } from "@/stores/cart";
 import { useSerialStore } from "@/stores/serial";
 import { ref, computed, watch } from "vue";
@@ -216,9 +217,7 @@ const { confirm } = useConfirm();
 const settingsStore = useSettingsStore();
 
 const settings = computed(() => settingsStore.settings);
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || "#06b6d4";
-});
+const { primaryColor } = useAppearance()
 const isUpdating = ref(false);
 const hasError = ref(false);
 const displayQuantity = ref(props.item.qty);

@@ -160,6 +160,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import UpdateCustomer from '../modals/UpdateCustomer.vue'
 import { useShiftStore } from '@/stores/shift.js'
@@ -168,9 +169,7 @@ const emit = defineEmits(['customer-selected'])
 const settingsStore = useSettingsStore()
 
 const settings = computed(() => settingsStore.settings)
-const primaryColor = computed(() => {
-  return settings.value?.appearance?.primaryColor || '#06b6d4'
-})
+const { primaryColor } = useAppearance()
 
 const selectedCustomer = ref('')
 const customers = ref([])

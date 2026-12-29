@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+import { useAppearance } from '@/composables/useAppearance'
 import {computed} from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import InvoiceLogo from '@/components/icons/InvoiceIcon.svg'
@@ -40,7 +41,7 @@ import {
   AlertTriangle
 } from 'lucide-vue-next'
 
-const primaryColor = computed(() => settings.value?.appearance?.primaryColor || '#06b6d4')
+const { primaryColor } = useAppearance()
 const props = defineProps({
         pageTitle: { type: String, required: true },
         icon:      { type: String, default: 'BarChart3' },
