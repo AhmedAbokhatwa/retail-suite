@@ -35,6 +35,24 @@ const getPosInvoicesResource = createResource({
   auto: false,
 })
 
+// every save / submit path sends the same line fields, tracking included
+const cartItems = (items, profile) => items.map(item => ({
+  item_code: item.item_code,
+  qty: item.qty,
+  rate: item.rate,
+  income_account: profile.income_account,
+  expense_account: profile.expense_account,
+  warehouse: profile.warehouse,
+  ...(item.uom && { uom: item.uom }),
+  ...(item.conversion_factor && { conversion_factor: item.conversion_factor }),
+  ...(item.serial_no && { serial_no: item.serial_no }),
+  ...(item.batch_no && { batch_no: item.batch_no }),
+  ...((item.serial_no || item.batch_no) && { use_serial_batch_fields: 1 }),
+  ...(item.barcode && { barcode: item.barcode }),
+}))
+
+const editedTaxes = (data) => (data.taxesEdited ? { taxes: data.taxLines || [] } : {})
+
 export const useInvoicesStore = defineStore('invoices', () => {
 
   /* ========================
@@ -173,14 +191,8 @@ export const useInvoicesStore = defineStore('invoices', () => {
         "is_pos": 1,
         "ignore_pricing_rule": 1,
         "payments": [{ "mode_of_payment": paymentMethod, "amount": paidAmount }],
-        "items": items.map(item => ({
-              "item_code": item.item_code,
-              "qty": item.qty,
-              "rate": item.rate,
-              "income_account": shiftStore.pos_profile.income_account,
-              "expense_account": shiftStore.pos_profile.expense_account,
-              "warehouse": shiftStore.pos_profile.warehouse,
-        })),
+        items: cartItems(items, shiftStore.pos_profile),
+        ...editedTaxes(transactionData),
         "apply_discount_on": transactionData.applyDiscountOn || '',
         "additional_discount_percentage": transactionData.additionalDiscountPercentage || 0,
         "discount_amount": transactionData.discountAmount || 0,
@@ -258,14 +270,8 @@ export const useInvoicesStore = defineStore('invoices', () => {
       "posting_date": new Date().toISOString().slice(0, 10),
       "pos_profile": shiftStore.pos_profile.name,
       "payments": [{ mode_of_payment: paymentMethod, amount: paidAmount }],
-      "items": items.map(item => ({
-        "item_code": item.item_code,
-        "qty": item.qty,
-        "rate": item.rate,
-        "income_account": shiftStore.pos_profile.income_account,
-        "expense_account": shiftStore.pos_profile.expense_account,
-        "warehouse": shiftStore.pos_profile.warehouse,
-      })),
+      items: cartItems(items, shiftStore.pos_profile),
+      ...editedTaxes(transactionData),
       "apply_discount_on": transactionData.applyDiscountOn || '',
       "additional_discount_percentage": transactionData.additionalDiscountPercentage || 0,
       "discount_amount": transactionData.discountAmount || 0,
@@ -328,19 +334,8 @@ export const useInvoicesStore = defineStore('invoices', () => {
         pos_profile: shiftStore.pos_profile.name,
         paymentMethod: paymentMethod,
         payments: [{ mode_of_payment: paymentMethod, amount: paidAmount }],
-        items: items.map(item => ({
-          item_code: item.item_code,
-          qty: item.qty,
-          rate: item.rate,
-          income_account: shiftStore.pos_profile.income_account,
-          expense_account: shiftStore.pos_profile.expense_account,
-          warehouse: shiftStore.pos_profile.warehouse,
-          ...(item.serial_no && { serial_no: item.serial_no }),
-          ...(item.batch_no  && { batch_no:  item.batch_no  }),
-          ...(item.uom       && { uom:       item.uom       }),
-          ...(item.conversion_factor && { conversion_factor: item.conversion_factor }),
-          ...(item.barcode && { barcode: item.barcode })
-        })),
+        items: cartItems(items, shiftStore.pos_profile),
+        ...editedTaxes(transactionData),
 
         apply_discount_on: transactionData.applyDiscountOn || '',
         additional_discount_percentage: transactionData.additionalDiscountPercentage || 0,

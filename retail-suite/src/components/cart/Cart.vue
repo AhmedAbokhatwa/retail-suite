@@ -136,7 +136,7 @@
 
       <!-- Tax / totals summary -->
       <TaxSummaryStrip
-        v-if="cartStore.taxLines.length > 0"
+        v-if="cartStore.cart.length > 0"
         :tax-lines="cartStore.taxLines"
         :net-total="cartStore.netTotal"
         :tax-amount="cartStore.taxAmount"
@@ -361,6 +361,7 @@ const handleTransactionData = async (paymentData) => {
     taxesAndCharges:              cartStore.taxesAndCharges,
     taxCategory:                  cartStore.taxCategory,
     taxLines:                     cartStore.taxLines,
+    taxesEdited:                  cartStore.taxesEdited,
     applyDiscountOn:              cartStore.applyDiscountOn,
     additionalDiscountPercentage: cartStore.additionalDiscountPercentage,
     discountAmount:               cartStore.computedDiscountAmount,

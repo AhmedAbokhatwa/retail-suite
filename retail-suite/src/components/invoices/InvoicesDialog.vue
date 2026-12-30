@@ -247,19 +247,8 @@ const loadDraftInvoices = async () => {
  * before emitting so the parent / cart can hydrate correctly.
  */
 const openDraftInvoice = (invoiceName) => {
-
-  try {
-    console.log("invoiceName",invoiceName)
-     const invoice = draftInvoices.value.find(inv => inv.name === invoiceName)
-      if (!invoice) return
-      console.log("invoice",invoice)
-      cartStore.loadDraftInvoice(invoice)
-      emit('open-invoice', invoiceName)
-      close()
-  } catch (e) {
-    console.error('Failed to open draft invoice:', e)
-    emit('open-invoice', invoiceName)
-  }
+  emit('open-invoice', invoiceName)   // the page loads the full invoice
+  close()
 }
 
 const deleteDraft = async (name) => {
@@ -301,27 +290,13 @@ const loadReturnInvoices = async () => {
   }
 }
 const handleProcessReturn = async (invoice) => {
-
-  const doc = createDocumentResource({
-    doctype: 'Sales Invoice',
-    name: invoice.name,
-  })
-
-  await doc.get.fetch()
-
-  if (!doc.doc) {
-    window.$toast?.error('Failed to load invoice for return')
+  try {
+    await cartStore.openReturn(invoice.name)
+  } catch (error) {
+    window.$toast?.error(error.messages?.[0] || __('Failed to load invoice for return'))
     return
   }
-
-  const fullInvoice = {
-    ...doc.doc,
-    returnable_items: invoice.returnable_items,
-    total_returnable_qty: invoice.total_returnable_qty,
-  }
-
-  cartStore.loadReturnInvoice(toRaw(fullInvoice), shiftStore.pos_profile?.name)
-  emit('select-return', fullInvoice)
+  emit('select-return', invoice)
   close()
 }
 

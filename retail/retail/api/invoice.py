@@ -9,6 +9,7 @@ from frappe.utils import add_days, flt, getdate, nowdate
 from frappe.utils.background_jobs import enqueue
 
 from retail.retail.api.serial import validate_invoice_serials
+from retail.retail.api.cart_invoice import apply_cart_taxes, make_partial_return
 
 
 @frappe.whitelist()
@@ -279,12 +280,6 @@ def submit_invoice(invoice, data):
 	invoice_doc.company = pos.company
 	invoice_doc.tax_category = pos.tax_category
 
-	for item in invoice_doc.items:
-		item.cost_center = pos.cost_center
-		item.warehouse = pos.warehouse
-		item.project = pos.project
-		item.expense_account = pos.expense_account
-
 	paid_amount = flt(invoice.get("summary", {}).get("cash", 0))
 	total_amount = flt(invoice.get("summary", {}).get("total", 0))
 
@@ -299,6 +294,16 @@ def submit_invoice(invoice, data):
 	cash_account = get_cash_account(invoice_doc, payment_mode)
 
 	is_payment_entry = apply_customer_credit(invoice_doc, data)
+
+	replace_draft_rows(invoice_doc, invoice)
+	if "taxes" in invoice:
+		apply_cart_taxes(invoice_doc, invoice["taxes"], pos)
+
+	for item in invoice_doc.items:
+		item.cost_center = pos.cost_center
+		item.warehouse = pos.warehouse
+		item.project = pos.project
+		item.expense_account = pos.expense_account
 
 	prepare_invoice(invoice_doc, data, invoice=invoice)
 	validate_invoice_serials(invoice_doc)
@@ -344,6 +349,19 @@ def submit_invoice_doc(invoice_doc, data, is_payment_entry, cash_account):
 	}
 
 
+def replace_draft_rows(invoice_doc, invoice):
+	"""A saved draft takes its lines and payments from the cart as it is now."""
+	saved = invoice.get("name") and frappe.db.exists("Sales Invoice", invoice.get("name"))
+	if not saved or invoice_doc.docstatus != 0:
+		return
+	if invoice.get("customer"):
+		invoice_doc.customer = invoice["customer"]
+	if invoice.get("items"):
+		invoice_doc.set("items", invoice["items"])
+	if invoice.get("payments"):
+		invoice_doc.set("payments", invoice["payments"])
+
+
 @frappe.whitelist()
 def save_invoice(invoice, data):
 	data = frappe.parse_json(data)
@@ -351,42 +369,20 @@ def save_invoice(invoice, data):
 
 	if invoice.get("name") and frappe.db.exists("Sales Invoice", invoice.get("name")):
 		invoice_doc = frappe.get_doc("Sales Invoice", invoice["name"])
-
-		if invoice.get("customer"):
-			invoice_doc.customer = invoice["customer"]
-
-		if invoice.get("items"):
-			existing_items = {row.item_code: row for row in invoice_doc.items}
-			for item in invoice.get("items"):
-				if item.get("item_code") in existing_items:
-					row = existing_items[item.get("item_code")]
-					row.qty = item.get("qty", 1)
-				else:
-					invoice_doc.append("items", item)
-
-		payments = invoice.get("payments", [])
-		new_payments = {p["mode_of_payment"]: p["amount"] for p in payments}
-
-		total_paid = sum(new_payments.values())
-
-		if total_paid > invoice_doc.grand_total:
-			frappe.throw(
-				f"Payment amount ({total_paid}) cannot be greater than invoice grand total ({invoice_doc.grand_total})"
-			)
-
-		for row in invoice_doc.payments:
-			if row.mode_of_payment in new_payments:
-				row.amount = new_payments[row.mode_of_payment]
-				del new_payments[row.mode_of_payment]
-			else:
-				invoice_doc.remove(row)
-		for mode, amount in new_payments.items():
-			invoice_doc.append("payments", {"mode_of_payment": mode, "amount": amount})
-
+		replace_draft_rows(invoice_doc, invoice)
 	else:
 		invoice_doc = frappe.get_doc(invoice)
 
+	if "taxes" in invoice:
+		pos = frappe.get_cached_doc("POS Profile", invoice_doc.pos_profile)
+		apply_cart_taxes(invoice_doc, invoice["taxes"], pos)
+
 	prepare_invoice(invoice_doc, data, invoice=invoice)
+
+	paid = sum(flt(p.amount) for p in invoice_doc.payments)
+	if paid > flt(invoice_doc.rounded_total or invoice_doc.grand_total):
+		frappe.throw(_("Payment amount cannot be greater than invoice grand total"))
+
 	return {"name": invoice_doc.name, "status": invoice_doc.docstatus}
 
 
@@ -419,8 +415,11 @@ def delete_invoice(invoice):
 
 
 @frappe.whitelist()
-def create_sales_return(invoice_name: str):
-	return_doc = make_return_doc("Sales Invoice", invoice_name)
+def create_sales_return(invoice_name: str, items=None):
+	if items:
+		return_doc = make_partial_return(invoice_name, frappe.parse_json(items))
+	else:
+		return_doc = make_return_doc("Sales Invoice", invoice_name)
 	return_doc.insert()
 	return_doc.submit()
 	return return_doc.name
@@ -500,52 +499,44 @@ def get_returnable_invoices(customer=None, from_date=None, to_date=None, return_
 
 
 def get_returnable_qty(invoice_name):
-	original_items = frappe.get_all(
+	"""Returnable lines of one invoice, counted per row (an item can repeat)."""
+	rows = frappe.get_all(
 		"Sales Invoice Item",
 		filters={"parent": invoice_name},
-		fields=["item_code", "item_name", "qty", "rate", "amount", "name"],
+		fields=["name", "item_code", "item_name", "qty", "rate"],
+		order_by="idx",
+	)
+	returned = dict(
+		frappe.db.sql(
+			"""
+			SELECT sii.sales_invoice_item, SUM(ABS(sii.qty))
+			FROM `tabSales Invoice Item` sii
+			INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
+			WHERE si.docstatus = 1 AND si.is_return = 1 AND si.return_against = %s
+			GROUP BY sii.sales_invoice_item
+			""",
+			invoice_name,
+		)
 	)
 
-	returnable_items = []
-	total_returnable = 0
-
-	for item in original_items:
-		returned_qty = frappe.db.sql(
-			"""
-            SELECT SUM(ABS(sii.qty)) as returned_qty
-            FROM `tabSales Invoice Item` sii
-            INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
-            WHERE si.docstatus = 1
-                AND si.is_return = 1
-                AND si.return_against = %s
-                AND sii.item_code = %s
-        """,
-			(invoice_name, item.item_code),
-			as_dict=True,
-		)
-
-		returned_qty = returned_qty[0].returned_qty if returned_qty and returned_qty[0].returned_qty else 0
-
-		returnable_qty = item.qty - returned_qty
-
-		if returnable_qty > 0:
-			returnable_items.append(
+	items = []
+	for row in rows:
+		done = flt(returned.get(row.name))
+		left = flt(row.qty) - done
+		if left > 0:
+			items.append(
 				{
-					"item_code": item.item_code,
-					"item_name": item.item_name,
-					"original_qty": item.qty,
-					"returned_qty": returned_qty,
-					"returnable_qty": returnable_qty,
-					"rate": item.rate,
-					"amount": item.amount,
+					"item_code": row.item_code,
+					"item_name": row.item_name,
+					"original_qty": row.qty,
+					"returned_qty": done,
+					"returnable_qty": left,
+					"rate": row.rate,
+					"amount": left * flt(row.rate),
 				}
 			)
-			total_returnable += returnable_qty
 
-	return {
-		"items": returnable_items,
-		"total_returnable": total_returnable,
-	}
+	return {"items": items, "total_returnable": sum(i["returnable_qty"] for i in items)}
 
 
 def has_full_return(invoice_name):

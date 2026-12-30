@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref, computed, toRaw } from "vue";
+import { ref, computed, toRaw, watch } from "vue";
 import { call } from "frappe-ui";
 import { __ } from "@/i18n/index";
 
@@ -83,7 +83,9 @@ export const useCartStore = defineStore("cart", () => {
   });
 
   const totalPrice = computed(
-    () => netTotal.value + taxAmount.value - computedDiscountAmount.value
+    () => netTotal.value
+      + taxLines.value.reduce((sum, t) => sum + (t.included_in_print_rate ? 0 : t.amount || 0), 0)
+      - computedDiscountAmount.value
   );
 
   const totalPaid = computed(() =>
@@ -226,11 +228,14 @@ export const useCartStore = defineStore("cart", () => {
     return fresh.length;
   };
 
-  const removeSerial = (line, serial) =>
-    _syncSerials(
-      line,
-      line.serials.filter((s) => s !== serial)
-    );
+  const removeSerial = (line, serial) => {
+    _syncSerials(line, line.serials.filter(s => s !== serial))
+    // on a return, the quantity is the serials still being returned
+    if (line.isReturn) {
+      line.qty = -line.serials.length
+      if (!line.qty) removeFromCart(line)
+    }
+  }
 
   const addSerialItem = (product) => {
     const serial = product.serial_no || "";
@@ -402,8 +407,13 @@ export const useCartStore = defineStore("cart", () => {
   /* ============================================================
      TAX ACTIONS
   ============================================================ */
+  const profileTax = ref(null);      // kept so a cleared cart gets its taxes back
+  const taxesEdited = ref(false);    // only then are tax rows sent to the server
+
   const applyPOSProfileTax = (taxData) => {
     if (!taxData) return;
+    profileTax.value = taxData;
+    taxesEdited.value = false;
 
     taxesAndCharges.value = taxData.taxes_and_charges || null;
     taxCategory.value = taxData.tax_category || null;
@@ -414,6 +424,7 @@ export const useCartStore = defineStore("cart", () => {
       rate: t.rate || 0,
       charge_type: t.charge_type || "On Net Total",
       amount: t.amount ?? 0,
+      included_in_print_rate: t.included_in_print_rate || 0,
     }));
 
     recalcTaxLines();
@@ -431,7 +442,9 @@ export const useCartStore = defineStore("cart", () => {
           amount = t.amount || 0;
           break;
         case "On Net Total":
-          amount = Math.round(netTotal.value * (t.rate / 100) * 100) / 100;
+          amount = t.included_in_print_rate
+            ? Math.round((netTotal.value * t.rate / (100 + t.rate)) * 100) / 100
+            : Math.round(netTotal.value * (t.rate / 100) * 100) / 100;
           break;
         case "On Previous Row Amount":
           amount = Math.round(previousRowAmount * (t.rate / 100) * 100) / 100;
@@ -460,8 +473,25 @@ export const useCartStore = defineStore("cart", () => {
       rate: t.rate || 0,
       amount: t.tax_amount ?? t.amount ?? 0,
       charge_type: t.charge_type || "On Net Total",
+      included_in_print_rate: t.included_in_print_rate || 0,
     }));
   };
+
+  // taxes follow the cart: recalculate on every change of lines or quantities
+  watch(() => [netTotal.value, itemsCount.value], () => recalcTaxLines());
+
+  const _editTaxes = (lines) => {
+    taxLines.value = lines;
+    taxesEdited.value = true;
+    recalcTaxLines();
+  };
+  const addTax = (tax) => {
+    if (taxLines.value.some((t) => t.account_head === tax.account_head)) return;
+    _editTaxes([...taxLines.value, { charge_type: "On Net Total", description: tax.account_head, rate: 0, amount: 0, ...tax }]);
+  };
+  const updateTaxRate = (index, rate) =>
+    _editTaxes(taxLines.value.map((t, i) => (i === index ? { ...t, rate: Number(rate) || 0 } : t)));
+  const removeTax = (index) => _editTaxes(taxLines.value.filter((_, i) => i !== index));
 
   /* ============================================================
      DISCOUNT ACTIONS
@@ -491,56 +521,51 @@ export const useCartStore = defineStore("cart", () => {
   /* ============================================================
      DRAFT MODE ACTIONS
   ============================================================ */
+  // one shape for draft and return lines, with serial / batch kept
+  const _invoiceLine = (item, qty) => ({
+    row: item.row,
+    item_code: item.item_code,
+    item_name: item.item_name,
+    rate: item.rate,
+    original_rate: item.price_list_rate || item.rate,
+    image: item.image || "",
+    category: item.item_group || "",
+    barcode: item.barcode || "",
+    qty,
+    uom: item.uom || item.stock_uom,
+    stock_uom: item.stock_uom,
+    conversion_factor: item.conversion_factor || 1,
+    actual_qty: item.actual_qty,
+    has_serial_no: item.has_serial_no ? 1 : 0,
+    has_batch_no: item.has_batch_no ? 1 : 0,
+    serials: (item.serial_no || "").split("\n").filter(Boolean),
+    serial_no: item.serial_no || "",
+    batch_no: item.batch_no || "",
+    addedAt: new Date().toISOString(),
+  });
+
+  const _loadDiscount = (invoice) => {
+    additionalDiscountPercentage.value = invoice.additional_discount_percentage || 0;
+    discountAmount.value = invoice.additional_discount_percentage ? 0 : Math.abs(invoice.discount_amount || 0);
+    applyDiscountOn.value = invoice.apply_discount_on || DISCOUNT_ON.GRAND_TOTAL;
+  };
+
   const loadDraftInvoice = (invoice) => {
     _resetCartState();
     mode.value = "draft";
     currentDraftName.value = invoice.name;
     currentCustomer.value = invoice.customer || null;
 
-    const loadedPayments = Array.isArray(invoice.payments)
-      ? invoice.payments.map((p) => ({
-          mode_of_payment: p.mode_of_payment,
-          amount: Number(p.amount) || 0,
-        }))
-      : [];
+    payments.value = (invoice.payments || []).map((p) => ({
+      mode_of_payment: p.mode_of_payment,
+      amount: Number(p.amount) || 0,
+    }));
+    cash.value = payments.value.reduce((sum, p) => sum + p.amount, 0);
+    cart.value = (invoice.items || []).map((item) => _invoiceLine(item, item.qty));
 
-    payments.value = loadedPayments;
-    cash.value = loadedPayments.reduce((sum, p) => sum + p.amount, 0);
-    (invoice.items || []).forEach((item) => {
-      cart.value.push({
-        item_code: item.item_code,
-        item_name: item.item_name,
-        rate: item.rate,
-        original_rate: item.rate,
-        image: item.image || "",
-        category: item.item_group || "",
-        qty: item.qty,
-        uom: item.uom || item.stock_uom,
-        stock_uom: item.stock_uom,
-        conversion_factor: item.conversion_factor || 1,
-        actual_qty: item.actual_qty,
-        serial_no: item.serial_no || "",
-        ...(item.serial_no && {
-          has_serial_no: 1,
-          has_batch_no: item.batch_no ? 1 : 0,
-          serials: item.serial_no.split("\n").filter(Boolean),
-        }),
-        batch_no: item.batch_no || "",
-        addedAt: new Date().toISOString(),
-      });
-    });
-
-    loadTaxLines(invoice.taxes || []);
-
-    if (invoice.additional_discount_percentage) {
-      additionalDiscountPercentage.value = invoice.additional_discount_percentage;
-    }
-    if (invoice.discount_amount) {
-      discountAmount.value = invoice.discount_amount;
-    }
-    if (invoice.apply_discount_on) {
-      applyDiscountOn.value = invoice.apply_discount_on;
-    }
+    // a draft without taxes keeps the POS Profile taxes
+    if (invoice.taxes?.length) loadTaxLines(invoice.taxes);
+    _loadDiscount(invoice);
   };
 
   const clearDraftMode = () => {
@@ -548,60 +573,37 @@ export const useCartStore = defineStore("cart", () => {
     currentDraftName.value = null;
   };
 
+  const _fetchInvoice = (name, forReturn) =>
+    call("retail.retail.api.cart_invoice.get_invoice_for_cart", { invoice_name: name, for_return: forReturn ? 1 : 0 });
+
+  const openDraft = async (name) => loadDraftInvoice(await _fetchInvoice(name));
+  const openReturn = async (name) => loadReturnInvoice(await _fetchInvoice(name, true), pos_profile_name.value);
+
   /* ============================================================
      RETURN MODE ACTIONS
   ============================================================ */
   const loadReturnInvoice = (invoice, profile = null) => {
     _resetCartState();
     mode.value = "return";
-
     if (profile) pos_profile_name.value = profile;
 
-    returnInvoiceData.value = {
-      name: invoice.name,
-      customer: invoice.customer,
-      posting_date: invoice.posting_date,
-      grand_total: invoice.grand_total,
-      net_total: invoice.net_total,
-      total_taxes_and_charges: invoice.total_taxes_and_charges,
-      discount_amount: invoice.discount_amount,
-      additional_discount_percentage: invoice.additional_discount_percentage,
-      apply_discount_on: invoice.apply_discount_on,
-      taxes: invoice.taxes || [],
-      payments: invoice.payments || [],
-      remarks: invoice.remarks || "",
-    };
-
+    returnInvoiceData.value = { ...invoice };
     returnAgainst.value = invoice;
     currentCustomer.value = invoice.customer || null;
 
-    const items = invoice.returnable_items || invoice.items || [];
+    cart.value = (invoice.items || []).map((item) => ({
+      ..._invoiceLine(item, -Math.abs(item.qty)),
+      originalQuantity: Math.abs(item.qty),
+      isReturn: true,
+    }));
 
-    items.forEach((item) => {
-      const returnableQty = Math.abs(item.returnable_qty ?? item.qty ?? 0);
-      cart.value.push({
-        item_code: item.item_code,
-        item_name: item.item_name,
-        rate: item.rate,
-        original_rate: item.rate,
-        image: item.image || "",
-        category: item.item_group || "",
-        qty: -returnableQty,
-        uom: item.uom || item.stock_uom || "",
-        stock_uom: item.stock_uom || "",
-        conversion_factor: item.conversion_factor || 1,
-        serial_no: item.serial_no || "",
-        batch_no: item.batch_no || "",
-        originalQuantity: returnableQty,
-        isReturn: true,
-      });
-    });
-
-    loadTaxLines(invoice.taxes || []);
-
-    additionalDiscountPercentage.value = invoice.additional_discount_percentage || 0;
-    discountAmount.value = invoice.discount_amount || 0;
-    applyDiscountOn.value = invoice.apply_discount_on || DISCOUNT_ON.GRAND_TOTAL;
+    // the return carries the taxes of the original, also when it had none
+    loadTaxLines(
+      (invoice.taxes || []).map((t) =>
+        t.charge_type === "Actual" ? { ...t, tax_amount: -Math.abs(t.tax_amount) } : t
+      )
+    );
+    _loadDiscount(invoice);
   };
 
   const loadReturnItems = (items = []) => {
@@ -621,10 +623,16 @@ export const useCartStore = defineStore("cart", () => {
   };
 
   const createSalesReturn = async (invoice_name) => {
+    // only what is in the cart goes back
+    const items = cart.value.map((line) => ({
+      row: line.row,
+      qty: Math.abs(line.qty),
+      serial_no: line.serial_no,
+    }));
     try {
       console.log("🔍 createSalesReturn");
       console.log("🔍 invoice_name", invoice_name);
-      const result = await call("retail.retail.api.invoice.create_sales_return", { invoice_name });
+      const result = await call("retail.retail.api.invoice.create_sales_return", { invoice_name, items });
       console.log("🔍 result", result);
       return result;
     } catch (error) {
@@ -670,6 +678,8 @@ export const useCartStore = defineStore("cart", () => {
     taxLines.value = [];
     taxesAndCharges.value = null;
     taxCategory.value = null;
+    taxesEdited.value = false;
+    if (profileTax.value) applyPOSProfileTax(profileTax.value);
     additionalDiscountPercentage.value = 0;
     discountAmount.value = 0;
     applyDiscountOn.value = DISCOUNT_ON.GRAND_TOTAL;
@@ -794,6 +804,10 @@ export const useCartStore = defineStore("cart", () => {
     setPayments,
 
     // Tax
+    taxesEdited,
+    addTax,
+    updateTaxRate,
+    removeTax,
     applyPOSProfileTax,
     recalcTaxLines,
     loadTaxLines,
@@ -806,6 +820,8 @@ export const useCartStore = defineStore("cart", () => {
 
     // Draft
     loadDraftInvoice,
+    openDraft,
+    openReturn,
     clearDraftMode,
 
     // Return

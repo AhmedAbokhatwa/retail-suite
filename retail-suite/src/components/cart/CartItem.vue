@@ -32,7 +32,7 @@
 
         <!-- Serial No -->
         <button
-          v-if="item.has_serial_no && !readonly"
+          v-if="item.has_serial_no && !readonly && !item.isReturn"
           type="button"
           class="text-xs font-semibold px-2 py-0.5 rounded mt-0.5 w-fit"
           :style="
@@ -44,8 +44,15 @@
         >
           {{ __("Serials") }} {{ item.serials.length }}/{{ cartStore.requiredSerials(item) }}
         </button>
+        <div v-if="canDropSerial" class="flex flex-wrap gap-1 mt-0.5">
+          <button v-for="sn in item.serials" :key="sn" type="button" class="text-xs px-1.5 rounded font-mono"
+            :style="{ background: 'rgba(16,185,129,0.1)', color: '#0F6E56' }" :title="__('Remove')"
+            @click.stop="cartStore.removeSerial(item, sn)">
+            {{ sn }} ✕
+          </button>
+        </div>
         <span
-          v-if="item.serial_no"
+          v-else-if="item.serial_no"
           class="text-xs px-1.5 py-0.5 rounded mt-0.5 w-fit max-w-full truncate"
           :style="{ background: 'rgba(16,185,129,0.1)', color: '#0F6E56' }"
           :title="item.serial_no"
@@ -224,7 +231,10 @@ const displayQuantity = ref(props.item.qty);
 const pendingQuantity = ref(props.item.qty);
 
 // old style lines (returns) have a fixed quantity, serialized lines do not
-const isSerialItem = computed(() => !!props.item.serial_no && !props.item.has_serial_no);
+const isReturnSerial = computed(() => !!props.item.isReturn && !!props.item.serial_no)
+const isSerialItem = computed(() => !!props.item.serial_no && (!props.item.has_serial_no || isReturnSerial.value))
+// a whole carton goes back together; single units can be left out one by one
+const canDropSerial = computed(() => isReturnSerial.value && (props.item.conversion_factor || 1) === 1);
 
 const cartStore = useCartStore();
 const serialStore = useSerialStore();

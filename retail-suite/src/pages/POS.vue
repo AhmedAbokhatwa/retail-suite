@@ -373,18 +373,12 @@ const handleReturnTransaction = async (returnData) => {
 };
 
 const handleOpenDraftInvoice = async (invoiceName) => {
-  const doc = createDocumentResource({
-    doctype: "Sales Invoice",
-    name: invoiceName,
-  });
-
-  await doc.get.fetch();
-
-  if (doc.doc) {
-    cartStore.loadDraftInvoice(doc.doc);
+  try {
+    await cartStore.openDraft(invoiceName);
     activeMenu.value = "pos";
-  } else {
-    window.$toast?.error("Failed to load draft invoice");
+  } catch (error) {
+    console.error("Failed to load draft invoice:", error);
+    window.$toast?.error(error.messages?.[0] || "Failed to load draft invoice");
   }
 };
 // Save Copy
