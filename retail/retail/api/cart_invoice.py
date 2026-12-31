@@ -108,6 +108,13 @@ def cart_data(doc, for_return=False):
 	}
 
 
+def profile_tax_template(pos):
+	"""The POS Profile template, else the company default, as ERPNext applies on save."""
+	return pos.taxes_and_charges or frappe.db.get_value(
+		"Sales Taxes and Charges Template", {"is_default": 1, "company": pos.company, "disabled": 0}
+	)
+
+
 @frappe.whitelist()
 def get_tax_accounts(pos_profile):
 	frappe.has_permission("POS Profile", "read", doc=pos_profile, throw=True)
@@ -123,8 +130,9 @@ def apply_cart_taxes(invoice_doc, taxes, pos):
 	"""Use the tax rows the cashier edited instead of the profile template."""
 	allowed = {a.name for a in get_tax_accounts(pos.name)}
 	allowed.update(t.account_head for t in invoice_doc.taxes)
-	if pos.taxes_and_charges:
-		template = frappe.get_cached_doc("Sales Taxes and Charges Template", pos.taxes_and_charges)
+	template_name = profile_tax_template(pos)
+	if template_name:
+		template = frappe.get_cached_doc("Sales Taxes and Charges Template", template_name)
 		allowed.update(t.account_head for t in template.taxes)
 
 	rows = []

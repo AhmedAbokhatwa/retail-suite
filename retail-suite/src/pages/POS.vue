@@ -571,6 +571,9 @@ onMounted(async () => {
       await checkPosProfile();
     }
     showShiftModal.value = !missingPosProfile.value;
+  } else {
+    // a shift restored after a page reload never went through setActiveShift
+    await loadPOSTaxes();
   }
 
   isCheckingShift.value = false;

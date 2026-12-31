@@ -16,32 +16,65 @@
       <span>{{ formatPrice(netTotal) }}</span>
     </div>
 
-    <!-- Individual tax lines, editable except on returns -->
-    <div
-      v-for="(t, index) in taxLines"
-      :key="t.account_head"
-      class="flex justify-between items-center gap-2 py-0.5"
-    >
-      <span class="flex-1 truncate">
-        {{ t.description || t.account_head }}
-        <template v-if="!editing && t.charge_type !== 'Actual'">({{ t.rate }}%)</template>
-      </span>
-      <template v-if="editing">
-        <input v-if="t.charge_type !== 'Actual'" type="number" min="0" step="0.5" :value="t.rate"
-          class="w-16 rounded px-1 text-right" :style="field" @change="cartStore.updateTaxRate(index, $event.target.value)" />
-        <button type="button" style="color: #ef4444;" :aria-label="__('Remove')" @click="cartStore.removeTax(index)">✕</button>
-      </template>
-      <span>{{ formatPrice(t.amount) }}</span>
-    </div>
-
-    <div v-if="!cartStore.isReturnMode" class="flex gap-2 py-0.5">
-      <button type="button" class="font-semibold" :style="{ color: primaryColor }" @click="toggleEditing">
-        {{ editing ? __('Done') : __('Edit Taxes') }}
+    <!-- Taxes: same collapsible section as Discount -->
+    <div class="py-2">
+      <button
+        type="button"
+        class="flex items-center gap-2 w-full text-xs font-semibold"
+        :aria-expanded="expanded"
+        @click="toggle"
+      >
+        <Percent :size="16" />
+        <span>{{ __('Tax') }}</span>
+        <span class="ml-auto" :style="{ color: 'var(--text-main)' }">{{ formatPrice(taxAmount) }}</span>
+        <ChevronDown :size="16" class="transition-transform" :class="{ 'rotate-180': expanded }" />
       </button>
-      <select v-if="editing" class="flex-1 rounded px-1" :style="field" @change="pickTax">
-        <option value="">+ {{ __('Add Tax') }}</option>
-        <option v-for="a in accounts" :key="a.name" :value="a.name">{{ a.account_name }}</option>
-      </select>
+
+      <transition name="slide-down">
+        <div v-if="expanded" class="space-y-2 mt-2 max-h-40 overflow-y-auto">
+          <div
+            v-for="(t, index) in taxLines"
+            :key="t.account_head"
+            class="flex items-center gap-2 rounded-lg px-3 py-1.5 border"
+            :style="{ borderColor: 'var(--card-border)' }"
+          >
+            <span class="flex-1 truncate" :title="t.account_head">{{ t.description || t.account_head }}</span>
+            <template v-if="t.charge_type !== 'Actual'">
+              <input
+                v-if="!cartStore.isReturnMode"
+                type="number" min="0" step="0.5"
+                class="w-16 rounded-lg px-2 py-1 text-sm border outline-none text-right"
+                :style="field"
+                :value="t.rate"
+                :aria-label="__('Tax rate')"
+                @change="cartStore.updateTaxRate(index, $event.target.value)"
+              />
+              <span v-else>{{ t.rate }}</span>
+              <span>%</span>
+            </template>
+            <span class="w-20 text-right" :style="{ color: 'var(--text-main)' }">{{ formatPrice(t.amount) }}</span>
+            <button
+              v-if="!cartStore.isReturnMode"
+              type="button"
+              :style="{ color: 'var(--danger-text, #b91c1c)' }"
+              :aria-label="__('Remove')"
+              @click="cartStore.removeTax(index)"
+            >✕</button>
+          </div>
+
+          <p v-if="!taxLines.length">{{ __('No taxes on this invoice') }}</p>
+
+          <select
+            v-if="!cartStore.isReturnMode"
+            class="w-full rounded-lg px-3 py-1.5 text-sm border outline-none"
+            :style="field"
+            @change="pickTax"
+          >
+            <option value="">+ {{ __('Add Tax') }}</option>
+            <option v-for="a in accounts" :key="a.name" :value="a.name">{{ a.account_name }}</option>
+          </select>
+        </div>
+      </transition>
     </div>
 
     <!-- Discount -->
@@ -66,24 +99,23 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ChevronDown, Percent } from 'lucide-vue-next'
 import { call } from 'frappe-ui'
 import { formatPrice } from '../../utils/formatters'
 import { __ }          from '@/i18n/index'
 import { useCartStore } from '@/stores/cart'
 import { useShiftStore } from '@/stores/shift'
-import { useAppearance } from '@/composables/useAppearance'
 
 const cartStore = useCartStore()
 const shiftStore = useShiftStore()
-const { primaryColor } = useAppearance()
-const field = { background: 'var(--input-bg)', color: 'var(--text-main)', border: '1px solid var(--input-border)' }
+const field = { background: 'var(--input-bg, var(--card-bg))', borderColor: 'var(--card-border)', color: 'var(--text-main)' }
 
-const editing = ref(false)
+const expanded = ref(false)
 const accounts = ref([])
 
-const toggleEditing = async () => {
-  editing.value = !editing.value
-  if (!editing.value || accounts.value.length) return
+const toggle = async () => {
+  expanded.value = !expanded.value
+  if (!expanded.value || cartStore.isReturnMode || accounts.value.length) return
   try {
     accounts.value = await call('retail.retail.api.cart_invoice.get_tax_accounts', {
       pos_profile: shiftStore.pos_profile.name,

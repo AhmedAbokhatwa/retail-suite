@@ -9,7 +9,7 @@ from frappe.utils import add_days, flt, getdate, nowdate
 from frappe.utils.background_jobs import enqueue
 
 from retail.retail.api.serial import validate_invoice_serials
-from retail.retail.api.cart_invoice import apply_cart_taxes, make_partial_return
+from retail.retail.api.cart_invoice import apply_cart_taxes, make_partial_return, profile_tax_template
 
 
 @frappe.whitelist()
@@ -17,8 +17,9 @@ def get_pos_profile_taxes(pos_profile_name):
 	pos = frappe.get_cached_doc("POS Profile", pos_profile_name)
 
 	taxes = []
-	if pos.taxes_and_charges:
-		template = frappe.get_cached_doc("Sales Taxes and Charges Template", pos.taxes_and_charges)
+	template_name = profile_tax_template(pos)
+	if template_name:
+		template = frappe.get_cached_doc("Sales Taxes and Charges Template", template_name)
 		for t in template.taxes:
 			taxes.append(
 				{
@@ -26,12 +27,13 @@ def get_pos_profile_taxes(pos_profile_name):
 					"description": t.description or t.account_head,
 					"rate": flt(t.rate),
 					"charge_type": t.charge_type,
-					"amount": flt(t.amount) if t.charge_type == "Actual" else None,
+					"included_in_print_rate": t.included_in_print_rate,
+					"amount": flt(t.tax_amount) if t.charge_type == "Actual" else None,
 				}
 			)
 
 	return {
-		"taxes_and_charges": pos.taxes_and_charges,
+		"taxes_and_charges": template_name,
 		"tax_category": pos.tax_category,
 		"taxes": taxes,
 	}
