@@ -228,6 +228,20 @@ export const useCartStore = defineStore("cart", () => {
     return fresh.length;
   };
 
+  // open the batch list for a line already in the cart
+  const changeBatch = async (line, posProfile) => {
+    const rows = await call("retail.retail.api.serial.get_available_batches", {
+      pos_profile: posProfile,
+      item_code: line.item_code,
+    });
+    pendingBatch.value = {
+      item_name: line.item_name,
+      stock_uom: line.stock_uom,
+      batch_no_data: rows.map((r) => ({ ...r, batch_qty: r.qty })),
+      line,
+    };
+  };
+
   const removeSerial = (line, serial) => {
     _syncSerials(line, line.serials.filter(s => s !== serial))
     // on a return, the quantity is the serials still being returned
@@ -791,6 +805,7 @@ export const useCartStore = defineStore("cart", () => {
     addSerials,
     removeSerial,
     pendingBatch,
+    changeBatch,
     updateQuantity,
     addQuantity,
     getCartItem,

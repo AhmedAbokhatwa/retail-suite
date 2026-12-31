@@ -158,6 +158,17 @@
         @update:payments="handlePaymentsUpdate"
       />
 
+      <button
+        v-if="cartStore.isDraftMode"
+        type="button"
+        class="w-full py-2 rounded-lg text-sm font-bold disabled:opacity-40"
+        :style="{ border: `1px solid ${primaryColor}`, color: primaryColor }"
+        :disabled="isSaving || !cartStore.cart.length"
+        @click="saveDraftChanges"
+      >
+        {{ __('Save Changes') }}
+      </button>
+
       <!-- Payment / Submit Section -->
       <PaymentSection
         v-if="!cartStore.isReturnMode"
@@ -178,7 +189,8 @@
 import { useAppearance } from '@/composables/useAppearance'
 import CartIcon  from '@/components/icons/CartIcon.svg'
 import TrashIcon from '@/components/icons/TrashIcon.svg'
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, toRaw } from 'vue'
+import { useInvoicesStore } from '@/stores/invoices'
 import CartItem           from './CartItem.vue'
 import PaymentSection     from './PaymentSection.vue'
 import ReturnSection      from './ReturnSection.vue'
@@ -207,6 +219,7 @@ const emit = defineEmits(['submit', 'cart-cleared', 'item-removed', 'clear-invoi
 /* ──────────────────────────────────────────────────────────
    STORES
 ────────────────────────────────────────────────────────── */
+const invoicesStore = useInvoicesStore()
 const cartStore     = useCartStore()
 const shiftStore    = useShiftStore()
 const { confirm }   = useConfirm()
@@ -343,6 +356,43 @@ const handleCashUpdate = (amount) => cartStore.setCash(amount)
 /* ──────────────────────────────────────────────────────────
    SUBMIT
 ────────────────────────────────────────────────────────── */
+const buildTransaction = (paymentData) => ({
+  ...paymentData,
+  mode:            cartStore.mode,
+  transactionType: cartStore.isDraftMode ? 'draft' : 'sale',
+  draftName:       cartStore.isDraftMode ? cartStore.currentDraftName : undefined,
+  customer:        cartStore.currentCustomer || shiftStore.$state.currentCustomer,
+  payments:        cartStore.payments,
+  taxesAndCharges:              cartStore.taxesAndCharges,
+  taxCategory:                  cartStore.taxCategory,
+  taxLines:                     cartStore.taxLines,
+  taxesEdited:                  cartStore.taxesEdited,
+  applyDiscountOn:              cartStore.applyDiscountOn,
+  additionalDiscountPercentage: cartStore.additionalDiscountPercentage,
+  discountAmount:               cartStore.computedDiscountAmount,
+  netTotal:                     cartStore.netTotal,
+  taxAmount:                    cartStore.taxAmount,
+  grandTotal:                   cartStore.totalPrice,
+})
+
+// keep the edits of a draft without taking payment
+const isSaving = ref(false)
+const saveDraftChanges = async () => {
+  isSaving.value = true
+  try {
+    const result = await invoicesStore.saveInvoice(buildTransaction({
+      items: toRaw(cartStore.cart),
+      summary: cartStore.cartSummary,
+      paymentMethod: cartStore.payments[0]?.mode_of_payment || 'Cash',
+    }))
+    if (result?.name) window.$toast?.success(__('Draft saved'))
+  } catch (error) {
+    window.$toast?.error(error.message || __('Failed to save draft'))
+  } finally {
+    isSaving.value = false
+  }
+}
+
 const handleTransactionData = async (paymentData) => {
   if (cartStore.isReturnMode) return
 
@@ -351,26 +401,7 @@ const handleTransactionData = async (paymentData) => {
     return
   }
 
-  const fullData = {
-    ...paymentData,
-    mode:            cartStore.mode,
-    transactionType: cartStore.isDraftMode ? 'draft' : 'sale',
-    draftName:       cartStore.isDraftMode ? cartStore.currentDraftName : undefined,
-    customer:        cartStore.currentCustomer || shiftStore.$state.currentCustomer,
-    payments:        cartStore.payments,
-    taxesAndCharges:              cartStore.taxesAndCharges,
-    taxCategory:                  cartStore.taxCategory,
-    taxLines:                     cartStore.taxLines,
-    taxesEdited:                  cartStore.taxesEdited,
-    applyDiscountOn:              cartStore.applyDiscountOn,
-    additionalDiscountPercentage: cartStore.additionalDiscountPercentage,
-    discountAmount:               cartStore.computedDiscountAmount,
-    netTotal:                     cartStore.netTotal,
-    taxAmount:                    cartStore.taxAmount,
-    grandTotal:                   cartStore.totalPrice,
-  }
-
-  emit('submit', fullData)
+  emit('submit', buildTransaction(paymentData))
 }
 
 /* ──────────────────────────────────────────────────────────

@@ -47,8 +47,11 @@ const product = computed(() => cartStore.pendingBatch);
 
 const close = () => serialStore.finishBatch();
 const choose = (batch) => {
-  const picked = { ...product.value, batch_no: batch.batch_no };
-  cartStore.addToCart(picked);
+  if (product.value.line) {
+    product.value.line.batch_no = batch.batch_no; // change the batch of that line
+  } else {
+    cartStore.addToCart({ ...product.value, batch_no: batch.batch_no });
+  }
   close();
 };
 </script>

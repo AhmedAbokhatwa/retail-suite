@@ -164,6 +164,7 @@ import { useAppearance } from '@/composables/useAppearance'
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import UpdateCustomer from '../modals/UpdateCustomer.vue'
 import { useShiftStore } from '@/stores/shift.js'
+import { useCartStore } from '@/stores/cart'
 import { useSettingsStore } from '@/stores/settings'
 const emit = defineEmits(['customer-selected'])
 const settingsStore = useSettingsStore()
@@ -179,6 +180,10 @@ const showAddCustomerModal = ref(false)
 
 
 const shiftStore = useShiftStore()
+const cartStore = useCartStore()
+// a loaded invoice puts its customer id (a string) in the cart
+const invoiceCustomerId = () =>
+  typeof cartStore.currentCustomer === 'string' ? cartStore.currentCustomer : ''
 const pos_profile = computed(() => shiftStore.pos_profile || {})
 
 const loadCustomers = async () => {
@@ -374,7 +379,7 @@ watch(
 
     if (!customerList?.length || !shiftStore.pos_profile?.customer) return
 
-    if (!selectedCustomer.value) {
+    if (!selectedCustomer.value && !invoiceCustomerId()) {
       const defaultCustomer = customerList.find(
         c => c.name === shiftStore.pos_profile.customer
       )
@@ -391,10 +396,34 @@ watch(
   }
 )
 
+// show the customer of the loaded invoice; go back to the default after it
+let showingInvoiceCustomer = false
+const showCustomer = (id) => {
+  const cust = customers.value.find(c => c.name === id) || { name: id, customer_name: id }
+  selectedCustomer.value = id
+  customerName.value = id
+  customer_info.value = { ...cust }
+  shiftStore.setCustomer(cust)
+}
+watch(
+  [() => cartStore.currentCustomer, customers],
+  () => {
+    const id = invoiceCustomerId()
+    if (id) {
+      showingInvoiceCustomer = true
+      showCustomer(id)
+    } else if (!cartStore.currentCustomer && showingInvoiceCustomer) {
+      showingInvoiceCustomer = false
+      if (shiftStore.pos_profile?.customer) showCustomer(shiftStore.pos_profile.customer)
+    }
+  },
+  { immediate: true }
+)
+
 onMounted(async () => {
   const list = await loadCustomers()
   const savedCustomer = shiftStore.$state.currentCustomer
-  if (savedCustomer?.name && list) {
+  if (savedCustomer?.name && list && !invoiceCustomerId()) {
     const exists = list.find(c => c.name === savedCustomer.name)
     if (exists) {
       selectedCustomer.value = exists.name

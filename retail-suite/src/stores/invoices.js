@@ -51,6 +51,20 @@ const cartItems = (items, profile) => items.map(item => ({
   ...(item.barcode && { barcode: item.barcode }),
 }))
 
+// the customer in the cart wins: a loaded draft keeps (or changes) its own
+const invoiceCustomer = (data, shiftStore) => {
+  const customer = data.customer || shiftStore.currentCustomer
+  return typeof customer === 'string' ? customer : customer?.name
+}
+
+// a draft can carry several payment rows, a new sale has one
+const invoicePayments = (data, method, amount) => {
+  const rows = data.transactionType === 'draft' ? (data.payments || []).filter(p => p.amount > 0) : []
+  return rows.length
+    ? rows.map(p => ({ mode_of_payment: p.mode_of_payment, amount: p.amount }))
+    : [{ mode_of_payment: method, amount }]
+}
+
 const editedTaxes = (data) => (data.taxesEdited ? { taxes: data.taxLines || [] } : {})
 
 export const useInvoicesStore = defineStore('invoices', () => {
@@ -184,13 +198,13 @@ export const useInvoicesStore = defineStore('invoices', () => {
       const invoicePayload = {
         "doctype": 'Sales Invoice',
         "name": transactionData.draftName || undefined,
-        "customer": shiftStore.currentCustomer.name,
+        customer: invoiceCustomer(transactionData, shiftStore),
         "posting_date": new Date().toISOString().slice(0, 10),
         "pos_profile": shiftStore.pos_profile.name,
         "posa_pos_opening_shift": shiftStore.pos_opening_shift?.name,
         "is_pos": 1,
         "ignore_pricing_rule": 1,
-        "payments": [{ "mode_of_payment": paymentMethod, "amount": paidAmount }],
+        payments: invoicePayments(transactionData, paymentMethod, paidAmount),
         items: cartItems(items, shiftStore.pos_profile),
         ...editedTaxes(transactionData),
         "apply_discount_on": transactionData.applyDiscountOn || '',
@@ -266,10 +280,10 @@ export const useInvoicesStore = defineStore('invoices', () => {
       "is_pos": 1,
       "ignore_pricing_rule": 1,
       "company": shiftStore.pos_profile.company,
-      "customer": shiftStore.currentCustomer.name,
+      customer: invoiceCustomer(transactionData, shiftStore),
       "posting_date": new Date().toISOString().slice(0, 10),
       "pos_profile": shiftStore.pos_profile.name,
-      "payments": [{ mode_of_payment: paymentMethod, amount: paidAmount }],
+      payments: invoicePayments(transactionData, paymentMethod, paidAmount),
       items: cartItems(items, shiftStore.pos_profile),
       ...editedTaxes(transactionData),
       "apply_discount_on": transactionData.applyDiscountOn || '',
@@ -329,11 +343,11 @@ export const useInvoicesStore = defineStore('invoices', () => {
         ignore_pricing_rule: 1,
         company: shiftStore.pos_profile.company,
         naming_series: shiftStore.pos_profile.naming_series,
-        customer: shiftStore.currentCustomer.name,
+        customer: invoiceCustomer(transactionData, shiftStore),
         posting_date: new Date().toISOString().slice(0, 10),
         pos_profile: shiftStore.pos_profile.name,
         paymentMethod: paymentMethod,
-        payments: [{ mode_of_payment: paymentMethod, amount: paidAmount }],
+        payments: invoicePayments(transactionData, paymentMethod, paidAmount),
         items: cartItems(items, shiftStore.pos_profile),
         ...editedTaxes(transactionData),
 

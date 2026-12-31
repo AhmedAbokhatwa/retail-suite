@@ -69,6 +69,17 @@
           Batch: {{ item.batch_no }}
         </span>
 
+        <!-- batch-only lines: pick or change the batch -->
+        <button
+          v-if="item.has_batch_no && !item.has_serial_no && !item.isReturn"
+          type="button"
+          class="text-xs font-semibold px-2 py-0.5 rounded mt-0.5 w-fit"
+          :style="{ border: '1px solid #6366f1', color: '#4338ca' }"
+          @click.stop="cartStore.changeBatch(item, shiftStore.pos_profile.name)"
+        >
+          {{ item.batch_no ? __('Change Batch') : __('Select Batch') }}
+        </button>
+
         <!-- UOM -->
         <span
           v-if="item.uom && item.uom !== item.stock_uom"
@@ -193,6 +204,7 @@
 <script setup>
 import { useAppearance } from '@/composables/useAppearance'
 import { useCartStore } from "@/stores/cart";
+import { useShiftStore } from '@/stores/shift'
 import { useSerialStore } from "@/stores/serial";
 import { ref, computed, watch } from "vue";
 import PlusIcon from "@/components/icons/PlusIcon.svg";
@@ -237,6 +249,7 @@ const isSerialItem = computed(() => !!props.item.serial_no && (!props.item.has_s
 const canDropSerial = computed(() => isReturnSerial.value && (props.item.conversion_factor || 1) === 1);
 
 const cartStore = useCartStore();
+const shiftStore = useShiftStore()
 const serialStore = useSerialStore();
 const serialDone = computed(
   () => props.item.serials?.length === cartStore.requiredSerials(props.item)
