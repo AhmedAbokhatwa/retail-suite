@@ -128,18 +128,44 @@
           <!-- Divider -->
           <div class="h-5 w-px mx-1" style="background: var(--item-border)" />
 
-          <!-- Avatar -->
-          <div
-            v-if="shiftStore.isShiftOpen"
-            class="cursor-pointer hover:scale-110 transition-all duration-200"
+          <!-- User Profile & Actions Dropdown -->
+          <UserProfileMenu
+            :user-name="userName"
+            :user-email="currentUserEmail"
+            :user-image="currentUserImage"
+            :pos-profile-name="currentShift?.pos_profile"
+            :is-shift-open="shiftStore.isShiftOpen"
+            :shift-summary="
+              currentShift ? { salesFormatted: formatPrice(currentShift.totalSales || 0) } : null
+            "
+            @close-shift="showCloseShiftModal = true"
+            @switch-desk="switchToDesk"
+            @open-settings="showSettingsModal = true"
+            @logout="handleLogout"
           >
-            <img
-              :src="userAvatar"
-              :alt="userName"
-              class="w-7 h-7 rounded-full object-cover ring-2"
-              :style="{ ringColor: primaryColor }"
-            />
-          </div>
+            <template #menu-items>
+              <!-- Shift Details inside Menu -->
+              <button
+                v-if="shiftStore.isShiftOpen"
+                @click="showShiftInfo = true"
+                class="w-full flex items-center gap-3 px-3 py-2 text-sm rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style="color: var(--text-primary)"
+              >
+                <Coins class="w-4 h-4 text-purple-500" />
+                <span class="flex-1 text-start">{{ __("Shift Summary") }}</span>
+              </button>
+
+              <!-- Barcode Scanner -->
+              <button
+                @click="serialStore.openScanner()"
+                class="w-full flex items-center gap-3 px-3 py-2 text-sm rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                style="color: var(--text-primary)"
+              >
+                <BarcodeScannerIcon class="w-4 h-4 opacity-75" />
+                <span class="flex-1 text-start">{{ __("Barcode Scanner") }}</span>
+              </button>
+            </template>
+          </UserProfileMenu>
         </div>
       </div>
     </div>
@@ -160,12 +186,14 @@
     />
 
     <ShiftInfoModal v-if="showShiftInfo" :shift="currentShift" @close="showShiftInfo = false" />
+
+    <SettingsDialog v-model="showSettingsModal" />
   </div>
 </template>
 
 <script setup>
-import { useAppearance } from '@/composables/useAppearance'
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { useAppearance } from "@/composables/useAppearance";
+import { ref, watch, computed, onMounted, onUnmounted } from "vue";
 import { Coins, Wifi, FileText } from "lucide-vue-next";
 import { useShiftStore } from "@/stores/shift";
 import { useSerialStore } from "@/stores/serial";
@@ -178,18 +206,14 @@ import UserIcon from "@/components/icons/UserIcon.svg";
 import ClockIcon from "@/components/icons/ClockIcon.svg";
 import ReceiptIcon from "@/components/icons/ReceiptIcon.svg";
 import CashIcon from "@/components/icons/CashIcon.svg";
-import InfoIcon from "@/components/icons/InfoIcon.svg";
-import PlayIcon from "@/components/icons/PlayIcon.svg";
 import BarcodeScannerIcon from "@/components/icons/BarcodeScanner.svg";
 import { useSettingsStore } from "@/stores/settings.js";
-import { useInvoicesStore } from "@/stores/invoices";
-import { useMobileScanSession } from "@/services/useMobileScanSession";
 import { isOffline } from "@/db/network";
-import { createDocumentResource } from "frappe-ui";
+import UserProfileMenu from "@/components/shift/UserProfileMenu.vue";
+import SettingsDialog from "@/components/modals/SettingsDialog.vue";
 // Stores
 const shiftStore = useShiftStore();
 const settingsStore = useSettingsStore();
-const invoicesStore = useInvoicesStore();
 
 const emit = defineEmits(["shift-opened", "shift-closed", "shift-error"]);
 
@@ -198,7 +222,32 @@ const showOpenShiftModal = ref(false);
 const showCloseShiftModal = ref(false);
 const showShiftInfo = ref(false);
 const shiftDuration = ref("");
-const userAvatar = ref("https://ui-avatars.com/api/?name=Ahmed+Reda&background=0D8ABC&color=fff");
+const showSettingsModal = ref(false);
+
+let durationInterval = null;
+
+const currentUserEmail = computed(
+  () => currentShift.value?.user || window.frappe?.session?.user || ""
+);
+
+const currentUserImage = computed(() => window.frappe?.boot?.user?.user_image || "");
+
+const switchToDesk = () => {
+  window.location.href = "/app";
+};
+
+const handleLogout = async () => {
+  try {
+    if (window.frappe?.app?.logout) {
+      await window.frappe.app.logout();
+    } else {
+      await fetch("/api/method/logout", { method: "POST" });
+      window.location.href = "/login";
+    }
+  } catch (e) {
+    window.location.href = "/login";
+  }
+};
 
 const wificonnected = computed(() => (isOffline.value ? "disconnected" : "connected"));
 
@@ -208,16 +257,20 @@ const serialStore = useSerialStore();
 
 const currentShift = computed(() => shiftStore.currentShift);
 const isDark = computed(() => settingsStore.settings.appearance.theme === "dark");
-const { primaryColor } = useAppearance()
+const { primaryColor } = useAppearance();
 
 const updateShiftDuration = () => {
-  if (shiftStore.isShiftOpen && currentShift.value) {
-    const startTime = new Date(currentShift.value.period_start_date);
-    const now = new Date();
-    shiftDuration.value = formatDuration(startTime, now);
-  } else {
-    shiftDuration.value = "";
+  const rawStart = currentShift.value?.period_start_date;
+  if (shiftStore.isShiftOpen && rawStart) {
+    const formattedStart = typeof rawStart === "string" ? rawStart.replace(" ", "T") : rawStart;
+    const startTime = new Date(formattedStart);
+
+    if (!isNaN(startTime.getTime())) {
+      shiftDuration.value = formatDuration(startTime, new Date());
+      return;
+    }
   }
+  shiftDuration.value = "00:00";
 };
 
 const refreshShiftSummary = async () => {
@@ -266,6 +319,24 @@ const applyTheme = (theme) => {
     document.documentElement.classList.remove("dark");
   }
 };
+
+watch(
+  () => [shiftStore.isShiftOpen, currentShift.value?.period_start_date],
+  ([isOpen]) => {
+    updateShiftDuration();
+    if (durationInterval) clearInterval(durationInterval);
+
+    if (isOpen) {
+      durationInterval = setInterval(updateShiftDuration, 1000);
+    }
+  },
+  { immediate: true }
+);
+
+onUnmounted(() => {
+  if (durationInterval) clearInterval(durationInterval);
+  eventBus.off("invoice:created", refreshShiftSummary);
+});
 
 onMounted(() => {
   updateShiftDuration();

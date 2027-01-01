@@ -62,6 +62,7 @@ declare module 'vue' {
     ToastContainer: typeof import('./src/components/modals/ToastContainer.vue')['default']
     ToggleSwitch: typeof import('./src/components/icons/ToggleSwitch.vue')['default']
     UpdateCustomer: typeof import('./src/components/modals/UpdateCustomer.vue')['default']
+    UserProfileMenu: typeof import('./src/components/shift/UserProfileMenu.vue')['default']
     ViewBarcodeModal: typeof import('./src/components/modals/ViewBarcodeModal.vue')['default']
   }
 }
