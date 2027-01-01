@@ -71,7 +71,14 @@
             @change="pickTax"
           >
             <option value="">+ {{ __('Add Tax') }}</option>
-            <option v-for="a in accounts" :key="a.name" :value="a.name">{{ a.account_name }}</option>
+            <option
+              v-for="a in accounts"
+              :key="a.name"
+              :value="a.name"
+              :disabled="taxLines.some((t) => t.account_head === a.name)"
+            >
+              {{ taxLines.some((t) => t.account_head === a.name) ? '✓ ' : '' }}{{ a.account_name }} ({{ a.tax_rate || 0 }}%)
+            </option>
           </select>
         </div>
       </transition>

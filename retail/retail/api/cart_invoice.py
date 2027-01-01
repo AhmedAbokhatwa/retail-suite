@@ -117,13 +117,35 @@ def profile_tax_template(pos):
 
 @frappe.whitelist()
 def get_tax_accounts(pos_profile):
+	"""Tax / Chargeable accounts, plus every account a sales tax template uses."""
 	frappe.has_permission("POS Profile", "read", doc=pos_profile, throw=True)
 	company = frappe.db.get_value("POS Profile", pos_profile, "company")
-	return frappe.get_all(
-		"Account",
-		filters={"company": company, "account_type": "Tax", "is_group": 0, "disabled": 0},
-		fields=["name", "account_name", "tax_rate"],
+
+	template_rates = {}
+	templates = frappe.get_all(
+		"Sales Taxes and Charges Template", filters={"company": company, "disabled": 0}, pluck="name"
 	)
+	for row in frappe.get_all(
+		"Sales Taxes and Charges",
+		filters={"parenttype": "Sales Taxes and Charges Template", "parent": ["in", templates or [""]]},
+		fields=["account_head", "rate"],
+	):
+		# keep the first non zero rate of an account
+		template_rates[row.account_head] = template_rates.get(row.account_head) or row.rate
+
+	accounts = frappe.get_all(
+		"Account",
+		filters={"company": company, "is_group": 0, "disabled": 0},
+		or_filters=[
+			["account_type", "in", ["Tax", "Chargeable"]],
+			["name", "in", list(template_rates) or [""]],
+		],
+		fields=["name", "account_name", "tax_rate"],
+		order_by="account_name",
+	)
+	for account in accounts:
+		account.tax_rate = template_rates.get(account.name) or account.tax_rate
+	return accounts
 
 
 def apply_cart_taxes(invoice_doc, taxes, pos):
