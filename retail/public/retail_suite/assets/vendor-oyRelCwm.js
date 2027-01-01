@@ -2009,7 +2009,7 @@ function ba(e, t, n = {}, s, r) {
 			o || (s ? s() : []),
 			o && e._ === 1 ? 64 : -2
 		);
-	return c.scopeId && (c.slotScopeIds = [c.scopeId + "-s"]), i && i._c && (i._d = !0), c;
+	return !r && c.scopeId && (c.slotScopeIds = [c.scopeId + "-s"]), i && i._c && (i._d = !0), c;
 }
 function To(e) {
 	return e.some((t) => (_n(t) ? !(t.type === we || (t.type === Re && !To(t.children))) : !0))
@@ -6553,9 +6553,9 @@ export {
 	Ua as ap,
 	Fa as aq,
 	wa as ar,
-	Ka as as,
-	Ba as at,
-	Na as au,
+	Na as as,
+	Ka as at,
+	Ba as au,
 	qa as av,
 	La as aw,
 	Wa as ax,
@@ -6587,4 +6587,4 @@ export {
 	xn as y,
 	Ve as z,
 };
-//# sourceMappingURL=vendor-B0d_F7Tx.js.map
+//# sourceMappingURL=vendor-oyRelCwm.js.map
