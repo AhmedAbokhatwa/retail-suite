@@ -177,6 +177,14 @@ def make_closing_shift_from_opening(opening_shift :dict, closing_details :list):
         })
 
 
+    # a sale can use a mode of payment that had no opening balance
+    def payment_row(mop):
+        if mop not in payments:
+            payments[mop] = frappe._dict(
+                {"mode_of_payment": mop, "opening_amount": 0, "expected_amount": 0, "closing_amount": 0}
+            )
+        return payments[mop]
+
     for inv in invoices:
         pos_invoices.append(frappe._dict({
             "sales_invoice": inv.name,
@@ -202,12 +210,12 @@ def make_closing_shift_from_opening(opening_shift :dict, closing_details :list):
         if inv.payments:
             for p in inv.payments:
                 mop = p.mode_of_payment
-                payments[mop].expected_amount += flt(p.amount)
+                payment_row(mop).expected_amount += flt(p.amount)
 
         payment_entries = get_shift_invoice_payments(inv["name"])
         for pe in payment_entries:
             mop = pe["mode_of_payment"]
-            payments[mop]["expected_amount"] += pe["allocated_to_this_invoice"]
+            payment_row(mop)["expected_amount"] += pe["allocated_to_this_invoice"]
 
 
     pos_payments = get_payments_entries(opening_shift.get("name"))
@@ -228,7 +236,7 @@ def make_closing_shift_from_opening(opening_shift :dict, closing_details :list):
     unallocated = get_shift_unallocated_payments(opening_shift.get("name"))
     for pe in unallocated:
         mop = pe.get("mode_of_payment")
-        payments[mop]["expected_amount"] += flt(pe.get("unallocated_amount", 0))
+        payment_row(mop)["expected_amount"] += flt(pe.get("unallocated_amount", 0))
 
     can_close = True
     for mop, pay in payments.items():
@@ -236,7 +244,7 @@ def make_closing_shift_from_opening(opening_shift :dict, closing_details :list):
             (d for d in closing_details if d.get("modeOfPayment") == mop), None
         )
         pay.closing_amount = flt(closing_detail.get("closingBalance")) if closing_detail else 0
-        diff = pay.expected_amount + pay.opening_amount - pay.closing_amount
+        diff = flt(pay.expected_amount + pay.opening_amount - pay.closing_amount, 3)
         pay.difference = diff
         if diff != 0:
             can_close = False

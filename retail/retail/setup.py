@@ -264,6 +264,13 @@ def get_custom_fields():
 				"default": "0",
 			},
 			{
+				"fieldname": "custom_allow_close_shift_with_draft_invoice",
+				"label": "Allow Close Shift With Draft Invoice",
+				"fieldtype": "Check",
+				"insert_after": "posa_allow_delete",
+				"default": "0",
+			},
+			{
 				"fieldname": "posa_allow_user_to_edit_rate",
 				"label": "Allow user to edit Rate",
 				"fieldtype": "Check",

@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 retail.patches.v16_0.make_pos_store_fields_optional
 retail.patches.v16_0.remove_search_serial_batch_fields
+retail.patches.v16_0.add_close_shift_with_draft_field
