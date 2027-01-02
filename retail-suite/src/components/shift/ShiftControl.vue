@@ -140,6 +140,7 @@
             "
             @close-shift="showCloseShiftModal = true"
             @switch-desk="switchToDesk"
+            @switch-shift="emit('switch-shift')"
             @open-settings="showSettingsModal = true"
             @logout="handleLogout"
           >
@@ -215,7 +216,7 @@ import SettingsDialog from "@/components/modals/SettingsDialog.vue";
 const shiftStore = useShiftStore();
 const settingsStore = useSettingsStore();
 
-const emit = defineEmits(["shift-opened", "shift-closed", "shift-error"]);
+const emit = defineEmits(["shift-opened", "shift-closed", "shift-error", "switch-shift"]);
 
 // Shift Modals
 const showOpenShiftModal = ref(false);

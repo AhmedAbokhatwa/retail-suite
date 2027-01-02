@@ -202,12 +202,14 @@ import { Monitor, Store, X, Plus, CheckCircle, ChevronLeft, ChevronRight } from 
 
 const props = defineProps({
   shifts: { type: Array, default: () => [] },
+  currentName: { type: String, default: '' },
 })
 
 const emit = defineEmits(['select', 'open-new', 'close'])
 
 // ─── Carousel state ──────────────────────────────────────
-const currentIndex = ref(0)
+// open on the shift in use
+const currentIndex = ref(Math.max(0, props.shifts.findIndex(s => s.pos_opening_shift.name === props.currentName)))
 const direction    = ref('next')
 
 const current = computed(() => props.shifts[currentIndex.value])

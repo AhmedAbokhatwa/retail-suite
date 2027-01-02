@@ -4,6 +4,7 @@
     <!-- Shift Control Bar -->
     <ShiftControl
       @shift-opened="handleShiftOpened"
+      @switch-shift="openShiftSwitcher"
       @shift-closed="handleShiftClosed"
       @shift-error="handleShiftError"
     />
@@ -94,6 +95,7 @@
   <ShiftSelectionModal
     v-if="showShiftModal && shiftStore.availableShifts.length > 0"
     :shifts="shiftStore.availableShifts"
+    :current-name="shiftStore.isShiftOpen ? shiftStore.currentShift?.name : ''"
     @select="handleShiftSelected"
     @open-new="
       () => {
@@ -167,6 +169,7 @@ import ShiftSelectionModal from "@/components/modals/ShiftSelectionModal.vue";
 import NoShiftOverlay from "@/components/modals/NoShiftOverlay.vue";
 import MobileScanOverlay from "@/components/MobileScanOverlay.vue";
 import { useSerialStore } from "@/stores/serial";
+import { __ } from "@/i18n/index";
 import NoPosProfileDialog from "@/components/modals/NoPosProfileDialog.vue";
 import { useProductsStore } from "@/stores/products";
 
@@ -203,10 +206,24 @@ console.log("🔍 Mode :", mode);
 const showDialog = ref(false);
 const settingsOpen = ref(false);
 
-const handleShiftOpened = async () => {
+const handleShiftOpened = async (shift) => {
   showShiftModal.value = false;
-  await shiftStore.loadActiveShifts();
-  await loadPOSTaxes();
+  if (shift?.pos_opening_shift) {
+    // use the shift just opened, also when an older one is still open
+    await shiftStore.switchShift(shift);
+  } else {
+    await shiftStore.loadActiveShifts();
+    await loadPOSTaxes();
+  }
+};
+
+const openShiftSwitcher = async () => {
+  try {
+    await shiftStore.refreshOpenShifts();
+    showShiftModal.value = true;
+  } catch (e) {
+    window.$toast?.error(__("Could not load the open shifts"));
+  }
 };
 
 // Dark Mode from Settings Store
@@ -591,9 +608,9 @@ const checkPosProfile = async () => {
 };
 
 const handleShiftSelected = async (shift) => {
-  await shiftStore.setActiveShift(shift);
-  showShiftModal.value = false;
-  await loadPOSTaxes();
+  if (await shiftStore.switchShift(shift)) {
+    showShiftModal.value = false;
+  }
 };
 
 const loadPOSTaxes = async () => {

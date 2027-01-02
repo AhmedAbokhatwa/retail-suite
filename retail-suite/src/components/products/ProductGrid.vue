@@ -164,6 +164,24 @@ watch(
   () => productsStore.loadProductsFromFrappeDB(true)
 );
 
+// switching shifts keeps the POS open, so follow the profile as well
+watch(
+  () => useShiftStore().pos_profile?.name,
+  async (name, previous) => {
+    if (!name || !previous || name === previous) return;
+
+    const profile = useShiftStore().pos_profile;
+    await productsStore.loadFilterOptions(profile);
+    const sameFilters =
+      productsStore.selectedPriceList === profile.selling_price_list &&
+      productsStore.selectedWarehouse === profile.warehouse;
+    productsStore.selectedPriceList = profile.selling_price_list;
+    productsStore.selectedWarehouse = profile.warehouse;
+    // a changed filter reloads by itself
+    if (sameFilters) await productsStore.loadProductsFromFrappeDB(true);
+  }
+);
+
 watch(isShiftOpen, async (val) => {
   console.log("POS saw isShiftOpen change to:", val);
 

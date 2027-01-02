@@ -6,6 +6,16 @@ import { db } from '@/db/indexedDB'
 import { isOffline } from '@/db/network'
 import { session } from '@/services/auth'
 import { useCartStore } from './cart'
+import { __ } from '@/i18n/index'
+// one server check per page load, shared by every caller
+let shiftsVerified = false
+let pendingShiftLoad = null
+
+const oldestFirst = (shifts = []) =>
+  [...shifts].sort((a, b) =>
+    String(a.pos_opening_shift.period_start_date).localeCompare(String(b.pos_opening_shift.period_start_date))
+  )
+
 export const useShiftStore = defineStore('shift', {
   state: () => ({
     availableShifts: [],
@@ -150,39 +160,75 @@ export const useShiftStore = defineStore('shift', {
     // refactor: is it needed to git summary of this shiftممكن نعزل النفكشن عناها
     // refactor: get_shift_summaryهل ممكن نعزله ولا لازم تكون جوه الفنكشن
     async loadActiveShifts() {
+      if (shiftsVerified && this.isShiftOpen && this.currentShift) return true
+
+      pendingShiftLoad = pendingShiftLoad || this.restoreShift().finally(() => { pendingShiftLoad = null })
+      return pendingShiftLoad
+    },
+
+    // keep the shift in use if it is still open, else take the oldest open one
+    async restoreShift() {
       try {
-
-        if (this.isShiftOpen && this.currentShift) {
-          console.log('✅ Shift already loaded, skipping...')
-          return true
-        }
-
         const currentUser = session.user
         if (!currentUser) {
-            console.warn('⚠️ No logged user')
-            this.showOpeningVoucherDialog = true
-            return false
+          console.warn('⚠️ No logged user')
+          this.showOpeningVoucherDialog = true
+          return false
         }
-        const result = await this.get_user_opening_shift(currentUser);
 
-        console.log('Result:', result)
-
-         if (!result || result.count === 0) {
-            this.isShiftOpen             = false
-            this.currentShift            = null
-            this.showOpeningVoucherDialog = true
-            return false
-        }else{
-            this.availableShifts          = result.shifts
-            this.showShiftSelectionDialog = true
-            return true
+        const shifts = await this.refreshOpenShifts()
+        if (!shifts.length) {
+          this.isShiftOpen             = false
+          this.currentShift            = null
+          this.showOpeningVoucherDialog = true
+          return false
         }
+
+        const saved = this.isShiftOpen &&
+          shifts.find(s => s.pos_opening_shift.name === this.currentShift?.name)
+
+        if (saved) {
+          // same shift as before the reload: refresh references, load nothing else
+          this.pos_profile       = saved.pos_profile
+          this.pos_profile_name  = saved.pos_profile?.name || null
+          this.pos_opening_shift = saved.pos_opening_shift
+          this.set_payment_methods()
+        } else {
+          await this.setActiveShift(shifts[0])
+        }
+        shiftsVerified = true
+        return true
       } catch (error) {
         console.error('Error fetching opening shift:', error);
+        // offline or a temporary error: stay on the saved shift
+        if (this.isShiftOpen && this.currentShift && this.pos_profile) return true
         this.isShiftOpen = false
         this.showOpeningVoucherDialog = true
         return false
       }
+    },
+
+    async refreshOpenShifts() {
+      const result = await this.get_user_opening_shift(session.user)
+      this.availableShifts = oldestFirst(result?.shifts)
+      return this.availableShifts
+    },
+
+    // returns false when the switch is not safe
+    async switchShift(shiftData) {
+      const name = shiftData.pos_opening_shift?.name
+      if (this.isShiftOpen && name && name === this.currentShift?.name) return true
+
+      const cartStore = useCartStore()
+      const otherProfile = this.pos_profile && shiftData.pos_profile?.name !== this.pos_profile.name
+      if (otherProfile && cartStore.cart.length) {
+        window.$toast?.warning(__('Finish or clear the cart before switching to another POS Profile'))
+        return false
+      }
+
+      await this.setActiveShift(shiftData)
+      shiftsVerified = true
+      return true
     },
 
     async setActiveShift(shiftData) {
@@ -549,6 +595,6 @@ export const useShiftStore = defineStore('shift', {
   },
 
   persist: {
-    paths: ['isShiftOpen', 'currentShift', 'pos_profile', 'availableShifts']
+    paths: ['isShiftOpen', 'currentShift', 'pos_profile', 'pos_profile_name', 'pos_opening_shift', 'availableShifts']
   }
 })

@@ -158,6 +158,17 @@
             <ExternalLink class="w-3.5 h-3.5 opacity-40" />
           </button>
 
+          <!-- Switch between open POS shifts -->
+          <button
+            v-if="isShiftOpen"
+            @click="$emit('switch-shift')"
+            class="w-full flex items-center gap-3 px-3 py-2 text-sm rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+            style="color: var(--text-primary)"
+          >
+            <ArrowLeftRight class="w-4 h-4 opacity-75" />
+            <span class="flex-1 text-start">{{ __("Switch POS Shift") }}</span>
+          </button>
+
           <!-- Settings -->
           <button
             @click="$emit('open-settings')"
@@ -195,7 +206,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { ChevronDown, LayoutGrid, ExternalLink, Settings, Power, LogOut } from "lucide-vue-next";
+import { ChevronDown, LayoutGrid, ExternalLink, Settings, Power, LogOut, ArrowLeftRight } from "lucide-vue-next";
 import { useAppearance } from "@/composables/useAppearance";
 
 const props = defineProps({
@@ -225,7 +236,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["close-shift", "logout", "switch-desk", "open-settings"]);
+const emit = defineEmits(["close-shift", "logout", "switch-desk", "switch-shift", "open-settings"]);
 
 const { primaryColor } = useAppearance();
 const menuRef = ref(null);
